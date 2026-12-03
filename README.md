@@ -70,6 +70,13 @@ routes to fetch results; for deployment, use a threaded WSGI server (for
 example `gunicorn --workers 1 --threads 4 'dashboard:server'`) so these
 requests can be served concurrently. The explicit API exposes:
 
+Full route, parameter, response, and error documentation is in
+[`docs/api.md`](docs/api.md).
+
+The repository also contains a `render.yaml` Blueprint for a single Render
+web service. It installs `requirements.txt`, starts Gunicorn with four threads,
+and exposes the dashboard at `/dashboard/` (with `/` redirecting there).
+
 - `GET /api/schema`: cleaned-table fields, filter names, data types, and interpretation notes.
 - `GET /api/data/cleaned`: filtered and paginated cleaned records. Optional filters:
   `state`, `year`, `period_type` (`annual` or `pooled`), `indicator`, `age`,

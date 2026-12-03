@@ -6,7 +6,7 @@ import csv
 import json
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, redirect, request
 
 from analysis import (COMPONENTS, available_periods, demographic_gap, load_long,
                       load_profiles, priority_index, trend_analysis)
@@ -51,6 +51,10 @@ def _typed(row: dict[str, str]) -> dict:
 
 def create_app(data_path: Path = DATA_PATH) -> Flask:
     app = Flask(__name__)
+
+    @app.get("/")
+    def home():
+        return redirect("/dashboard/")
 
     @app.get("/api/schema")
     def schema():
