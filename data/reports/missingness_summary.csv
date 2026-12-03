@@ -1,0 +1,91 @@
+questionid,indicator,stratificationcategory1,stratification1,stratificationcategory2,estimate_status,row_count
+Q30,scd_prevalence,Age Group,50-64 years,Race/Ethnicity,available,529
+Q30,scd_prevalence,Age Group,50-64 years,Race/Ethnicity,available_no_confidence_interval,2
+Q30,scd_prevalence,Age Group,50-64 years,Race/Ethnicity,no_data_available,120
+Q30,scd_prevalence,Age Group,50-64 years,Race/Ethnicity,suppressed_unreliable,542
+Q30,scd_prevalence,Age Group,50-64 years,Sex,available,502
+Q30,scd_prevalence,Age Group,50-64 years,Sex,suppressed_unreliable,4
+Q30,scd_prevalence,Age Group,50-64 years,,available,253
+Q30,scd_prevalence,Age Group,65 years or older,Race/Ethnicity,available,503
+Q30,scd_prevalence,Age Group,65 years or older,Race/Ethnicity,available_no_confidence_interval,3
+Q30,scd_prevalence,Age Group,65 years or older,Race/Ethnicity,no_data_available,189
+Q30,scd_prevalence,Age Group,65 years or older,Race/Ethnicity,suppressed_unreliable,495
+Q30,scd_prevalence,Age Group,65 years or older,Sex,available,503
+Q30,scd_prevalence,Age Group,65 years or older,Sex,suppressed_unreliable,3
+Q30,scd_prevalence,Age Group,65 years or older,,available,251
+Q30,scd_prevalence,Age Group,65 years or older,,suppressed_unreliable,2
+Q30,scd_prevalence,Age Group,Overall,Race/Ethnicity,available,597
+Q30,scd_prevalence,Age Group,Overall,Race/Ethnicity,no_data_available,70
+Q30,scd_prevalence,Age Group,Overall,Race/Ethnicity,suppressed_unreliable,527
+Q30,scd_prevalence,Age Group,Overall,Sex,available,506
+Q30,scd_prevalence,Age Group,Overall,,available,253
+Q31,functional_difficulty,Age Group,50-64 years,Race/Ethnicity,available,406
+Q31,functional_difficulty,Age Group,50-64 years,Race/Ethnicity,available_no_confidence_interval,8
+Q31,functional_difficulty,Age Group,50-64 years,Race/Ethnicity,no_data_available,218
+Q31,functional_difficulty,Age Group,50-64 years,Race/Ethnicity,suppressed_unreliable,429
+Q31,functional_difficulty,Age Group,50-64 years,Sex,available,416
+Q31,functional_difficulty,Age Group,50-64 years,Sex,suppressed_unreliable,90
+Q31,functional_difficulty,Age Group,50-64 years,,available,246
+Q31,functional_difficulty,Age Group,50-64 years,,suppressed_unreliable,7
+Q31,functional_difficulty,Age Group,65 years or older,Race/Ethnicity,available,405
+Q31,functional_difficulty,Age Group,65 years or older,Race/Ethnicity,available_no_confidence_interval,16
+Q31,functional_difficulty,Age Group,65 years or older,Race/Ethnicity,no_data_available,222
+Q31,functional_difficulty,Age Group,65 years or older,Race/Ethnicity,suppressed_unreliable,348
+Q31,functional_difficulty,Age Group,65 years or older,Sex,available,435
+Q31,functional_difficulty,Age Group,65 years or older,Sex,suppressed_unreliable,71
+Q31,functional_difficulty,Age Group,65 years or older,,available,246
+Q31,functional_difficulty,Age Group,65 years or older,,suppressed_unreliable,7
+Q31,functional_difficulty,Age Group,Overall,Race/Ethnicity,available,470
+Q31,functional_difficulty,Age Group,Overall,Race/Ethnicity,available_no_confidence_interval,5
+Q31,functional_difficulty,Age Group,Overall,Race/Ethnicity,no_data_available,160
+Q31,functional_difficulty,Age Group,Overall,Race/Ethnicity,suppressed_unreliable,479
+Q31,functional_difficulty,Age Group,Overall,Sex,available,497
+Q31,functional_difficulty,Age Group,Overall,Sex,suppressed_unreliable,9
+Q31,functional_difficulty,Age Group,Overall,,available,253
+Q41,needs_assistance,Age Group,50-64 years,Race/Ethnicity,available,405
+Q41,needs_assistance,Age Group,50-64 years,Race/Ethnicity,available_no_confidence_interval,11
+Q41,needs_assistance,Age Group,50-64 years,Race/Ethnicity,no_data_available,201
+Q41,needs_assistance,Age Group,50-64 years,Race/Ethnicity,suppressed_unreliable,445
+Q41,needs_assistance,Age Group,50-64 years,Sex,available,401
+Q41,needs_assistance,Age Group,50-64 years,Sex,suppressed_unreliable,105
+Q41,needs_assistance,Age Group,50-64 years,,available,246
+Q41,needs_assistance,Age Group,50-64 years,,suppressed_unreliable,7
+Q41,needs_assistance,Age Group,65 years or older,Race/Ethnicity,available,401
+Q41,needs_assistance,Age Group,65 years or older,Race/Ethnicity,available_no_confidence_interval,17
+Q41,needs_assistance,Age Group,65 years or older,Race/Ethnicity,no_data_available,224
+Q41,needs_assistance,Age Group,65 years or older,Race/Ethnicity,suppressed_unreliable,349
+Q41,needs_assistance,Age Group,65 years or older,Sex,available,418
+Q41,needs_assistance,Age Group,65 years or older,Sex,no_data_available,1
+Q41,needs_assistance,Age Group,65 years or older,Sex,suppressed_unreliable,87
+Q41,needs_assistance,Age Group,65 years or older,,available,250
+Q41,needs_assistance,Age Group,65 years or older,,suppressed_unreliable,3
+Q41,needs_assistance,Age Group,Overall,Race/Ethnicity,available,468
+Q41,needs_assistance,Age Group,Overall,Race/Ethnicity,available_no_confidence_interval,9
+Q41,needs_assistance,Age Group,Overall,Race/Ethnicity,no_data_available,157
+Q41,needs_assistance,Age Group,Overall,Race/Ethnicity,suppressed_unreliable,480
+Q41,needs_assistance,Age Group,Overall,Sex,available,494
+Q41,needs_assistance,Age Group,Overall,Sex,suppressed_unreliable,12
+Q41,needs_assistance,Age Group,Overall,,available,253
+Q42,talked_to_professional,Age Group,50-64 years,Race/Ethnicity,available,405
+Q42,talked_to_professional,Age Group,50-64 years,Race/Ethnicity,available_no_confidence_interval,8
+Q42,talked_to_professional,Age Group,50-64 years,Race/Ethnicity,no_data_available,204
+Q42,talked_to_professional,Age Group,50-64 years,Race/Ethnicity,suppressed_unreliable,444
+Q42,talked_to_professional,Age Group,50-64 years,Sex,available,418
+Q42,talked_to_professional,Age Group,50-64 years,Sex,suppressed_unreliable,88
+Q42,talked_to_professional,Age Group,50-64 years,,available,246
+Q42,talked_to_professional,Age Group,50-64 years,,suppressed_unreliable,7
+Q42,talked_to_professional,Age Group,65 years or older,Race/Ethnicity,available,421
+Q42,talked_to_professional,Age Group,65 years or older,Race/Ethnicity,available_no_confidence_interval,12
+Q42,talked_to_professional,Age Group,65 years or older,Race/Ethnicity,no_data_available,216
+Q42,talked_to_professional,Age Group,65 years or older,Race/Ethnicity,suppressed_unreliable,341
+Q42,talked_to_professional,Age Group,65 years or older,Sex,available,469
+Q42,talked_to_professional,Age Group,65 years or older,Sex,suppressed_unreliable,37
+Q42,talked_to_professional,Age Group,65 years or older,,available,250
+Q42,talked_to_professional,Age Group,65 years or older,,suppressed_unreliable,3
+Q42,talked_to_professional,Age Group,Overall,Race/Ethnicity,available,470
+Q42,talked_to_professional,Age Group,Overall,Race/Ethnicity,available_no_confidence_interval,6
+Q42,talked_to_professional,Age Group,Overall,Race/Ethnicity,no_data_available,153
+Q42,talked_to_professional,Age Group,Overall,Race/Ethnicity,suppressed_unreliable,484
+Q42,talked_to_professional,Age Group,Overall,Sex,available,500
+Q42,talked_to_professional,Age Group,Overall,Sex,suppressed_unreliable,6
+Q42,talked_to_professional,Age Group,Overall,,available,253

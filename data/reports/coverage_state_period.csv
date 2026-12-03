@@ -1,0 +1,206 @@
+yearstart,yearend,period_label,period_type,locationabbr,locationdesc,functional_difficulty,needs_assistance,scd_prevalence,talked_to_professional,available_indicator_count,complete_four_indicator_profile
+2015,2015,2015,annual,AL,Alabama,1,1,1,1,4,True
+2015,2015,2015,annual,AR,Arkansas,1,1,1,1,4,True
+2015,2015,2015,annual,AZ,Arizona,1,1,1,1,4,True
+2015,2015,2015,annual,CA,California,1,1,1,1,4,True
+2015,2015,2015,annual,CO,Colorado,1,1,1,1,4,True
+2015,2015,2015,annual,DC,District of Columbia,1,1,1,1,4,True
+2015,2015,2015,annual,FL,Florida,1,1,1,1,4,True
+2015,2015,2015,annual,GA,Georgia,1,1,1,1,4,True
+2015,2015,2015,annual,HI,Hawaii,1,1,1,1,4,True
+2015,2015,2015,annual,IA,Iowa,1,1,1,1,4,True
+2015,2015,2015,annual,IL,Illinois,1,1,1,1,4,True
+2015,2015,2015,annual,LA,Louisiana,1,1,1,1,4,True
+2015,2015,2015,annual,MD,Maryland,1,1,1,1,4,True
+2015,2015,2015,annual,MI,Michigan,1,1,1,1,4,True
+2015,2015,2015,annual,MN,Minnesota,1,1,1,1,4,True
+2015,2015,2015,annual,MS,Mississippi,1,1,1,1,4,True
+2015,2015,2015,annual,ND,North Dakota,1,1,1,1,4,True
+2015,2015,2015,annual,NE,Nebraska,1,1,1,1,4,True
+2015,2015,2015,annual,NJ,New Jersey,1,1,1,1,4,True
+2015,2015,2015,annual,NV,Nevada,1,1,1,1,4,True
+2015,2015,2015,annual,NY,New York,1,1,1,1,4,True
+2015,2015,2015,annual,OH,Ohio,1,1,1,1,4,True
+2015,2015,2015,annual,OK,Oklahoma,1,1,1,1,4,True
+2015,2015,2015,annual,OR,Oregon,1,1,1,1,4,True
+2015,2015,2015,annual,RI,Rhode Island,1,1,1,1,4,True
+2015,2015,2015,annual,SC,South Carolina,1,1,1,1,4,True
+2015,2015,2015,annual,SD,South Dakota,1,1,1,1,4,True
+2015,2015,2015,annual,TN,Tennessee,1,1,1,1,4,True
+2015,2015,2015,annual,TX,Texas,1,1,1,1,4,True
+2015,2015,2015,annual,UT,Utah,1,1,1,1,4,True
+2015,2015,2015,annual,VA,Virginia,1,1,1,1,4,True
+2015,2015,2015,annual,WI,Wisconsin,1,1,1,1,4,True
+2015,2015,2015,annual,WV,West Virginia,1,1,1,1,4,True
+2015,2015,2015,annual,WY,Wyoming,1,1,1,1,4,True
+2016,2016,2016,annual,AK,Alaska,1,1,1,1,4,True
+2016,2016,2016,annual,CT,Connecticut,1,1,1,1,4,True
+2016,2016,2016,annual,DE,Delaware,1,1,1,1,4,True
+2016,2016,2016,annual,ID,Idaho,1,1,1,1,4,True
+2016,2016,2016,annual,IN,Indiana,1,1,1,1,4,True
+2016,2016,2016,annual,KS,Kansas,1,1,1,1,4,True
+2016,2016,2016,annual,KY,Kentucky,1,1,1,1,4,True
+2016,2016,2016,annual,MA,Massachusetts,1,1,1,1,4,True
+2016,2016,2016,annual,ME,Maine,1,1,1,1,4,True
+2016,2016,2016,annual,MO,Missouri,1,1,1,1,4,True
+2016,2016,2016,annual,MT,Montana,1,1,1,1,4,True
+2016,2016,2016,annual,NC,North Carolina,1,1,1,1,4,True
+2016,2016,2016,annual,NH,New Hampshire,1,1,1,1,4,True
+2016,2016,2016,annual,NJ,New Jersey,1,1,1,1,4,True
+2016,2016,2016,annual,NM,New Mexico,1,1,1,1,4,True
+2016,2016,2016,annual,NY,New York,1,1,1,1,4,True
+2016,2016,2016,annual,OR,Oregon,1,1,1,1,4,True
+2016,2016,2016,annual,TN,Tennessee,1,1,1,1,4,True
+2016,2016,2016,annual,UT,Utah,1,1,1,1,4,True
+2016,2016,2016,annual,VT,Vermont,1,1,1,1,4,True
+2016,2016,2016,annual,WA,Washington,1,1,1,1,4,True
+2017,2017,2017,annual,GA,Georgia,1,1,1,1,4,True
+2017,2017,2017,annual,HI,Hawaii,1,1,1,1,4,True
+2017,2017,2017,annual,MD,Maryland,1,1,1,1,4,True
+2017,2017,2017,annual,MI,Michigan,1,1,1,1,4,True
+2017,2017,2017,annual,MS,Mississippi,1,1,1,1,4,True
+2017,2017,2017,annual,NJ,New Jersey,1,1,1,1,4,True
+2017,2017,2017,annual,NY,New York,1,1,1,1,4,True
+2017,2017,2017,annual,OR,Oregon,1,1,1,1,4,True
+2017,2017,2017,annual,UT,Utah,1,1,1,1,4,True
+2018,2018,2018,annual,ME,Maine,1,1,1,1,4,True
+2018,2018,2018,annual,MI,Michigan,1,1,1,1,4,True
+2018,2018,2018,annual,NJ,New Jersey,1,1,1,1,4,True
+2018,2018,2018,annual,NY,New York,1,1,1,1,4,True
+2018,2018,2018,annual,OR,Oregon,1,1,1,1,4,True
+2018,2018,2018,annual,PA,Pennsylvania,1,1,1,1,4,True
+2019,2019,2019,annual,AL,Alabama,1,1,1,1,4,True
+2019,2019,2019,annual,CT,Connecticut,1,1,1,1,4,True
+2019,2019,2019,annual,DC,District of Columbia,1,1,1,1,4,True
+2019,2019,2019,annual,FL,Florida,1,1,1,1,4,True
+2019,2019,2019,annual,GA,Georgia,1,1,1,1,4,True
+2019,2019,2019,annual,IA,Iowa,1,1,1,1,4,True
+2019,2019,2019,annual,IN,Indiana,1,1,1,1,4,True
+2019,2019,2019,annual,KS,Kansas,1,1,1,1,4,True
+2019,2019,2019,annual,LA,Louisiana,1,1,1,1,4,True
+2019,2019,2019,annual,MD,Maryland,1,1,1,1,4,True
+2019,2019,2019,annual,MI,Michigan,1,1,1,1,4,True
+2019,2019,2019,annual,MN,Minnesota,1,1,1,1,4,True
+2019,2019,2019,annual,MO,Missouri,1,1,1,1,4,True
+2019,2019,2019,annual,MS,Mississippi,1,1,1,1,4,True
+2019,2019,2019,annual,ND,North Dakota,1,1,1,1,4,True
+2019,2019,2019,annual,NE,Nebraska,1,1,1,1,4,True
+2019,2019,2019,annual,NM,New Mexico,1,1,1,1,4,True
+2019,2019,2019,annual,NV,Nevada,1,1,1,1,4,True
+2019,2019,2019,annual,NY,New York,1,1,1,1,4,True
+2019,2019,2019,annual,OH,Ohio,1,1,1,1,4,True
+2019,2019,2019,annual,OK,Oklahoma,1,1,1,1,4,True
+2019,2019,2019,annual,OR,Oregon,1,1,1,1,4,True
+2019,2019,2019,annual,PA,Pennsylvania,1,1,1,1,4,True
+2019,2019,2019,annual,RI,Rhode Island,1,1,1,1,4,True
+2019,2019,2019,annual,SC,South Carolina,1,1,1,1,4,True
+2019,2019,2019,annual,SD,South Dakota,1,1,1,1,4,True
+2019,2019,2019,annual,TN,Tennessee,1,1,1,1,4,True
+2019,2019,2019,annual,TX,Texas,1,1,1,1,4,True
+2019,2019,2019,annual,UT,Utah,1,1,1,1,4,True
+2019,2019,2019,annual,VA,Virginia,1,1,1,1,4,True
+2019,2019,2019,annual,WI,Wisconsin,1,1,1,1,4,True
+2019,2019,2019,annual,WV,West Virginia,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,AK,Alaska,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,AL,Alabama,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,AR,Arkansas,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,AZ,Arizona,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,CA,California,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,CO,Colorado,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,CT,Connecticut,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,DC,District of Columbia,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,DE,Delaware,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,FL,Florida,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,GA,Georgia,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,HI,Hawaii,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,IA,Iowa,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,ID,Idaho,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,IL,Illinois,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,IN,Indiana,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,KS,Kansas,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,KY,Kentucky,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,LA,Louisiana,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,MD,Maryland,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,ME,Maine,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,MI,Michigan,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,MN,Minnesota,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,MO,Missouri,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,MS,Mississippi,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NC,North Carolina,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,ND,North Dakota,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NE,Nebraska,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NH,New Hampshire,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NM,New Mexico,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NV,Nevada,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,NY,New York,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,OH,Ohio,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,OK,Oklahoma,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,OR,Oregon,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,PA,Pennsylvania,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,RI,Rhode Island,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,SC,South Carolina,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,SD,South Dakota,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,TN,Tennessee,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,TX,Texas,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,UT,Utah,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,VA,Virginia,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,VT,Vermont,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,WA,Washington,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,WI,Wisconsin,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,WV,West Virginia,1,1,1,1,4,True
+2019,2022,2019-2022,pooled,WY,Wyoming,1,1,1,1,4,True
+2020,2020,2020,annual,AK,Alaska,1,1,1,1,4,True
+2020,2020,2020,annual,AR,Arkansas,1,1,1,1,4,True
+2020,2020,2020,annual,AZ,Arizona,1,1,1,1,4,True
+2020,2020,2020,annual,CA,California,1,1,1,1,4,True
+2020,2020,2020,annual,DC,District of Columbia,1,1,1,1,4,True
+2020,2020,2020,annual,DE,Delaware,1,1,1,1,4,True
+2020,2020,2020,annual,HI,Hawaii,1,1,1,1,4,True
+2020,2020,2020,annual,ID,Idaho,1,1,1,1,4,True
+2020,2020,2020,annual,IL,Illinois,1,1,1,1,4,True
+2020,2020,2020,annual,KY,Kentucky,1,1,1,1,4,True
+2020,2020,2020,annual,ME,Maine,1,1,1,1,4,True
+2020,2020,2020,annual,MI,Michigan,1,1,1,1,4,True
+2020,2020,2020,annual,NC,North Carolina,1,1,1,1,4,True
+2020,2020,2020,annual,NH,New Hampshire,1,1,1,1,4,True
+2020,2020,2020,annual,NV,Nevada,1,1,1,1,4,True
+2020,2020,2020,annual,NY,New York,1,1,1,1,4,True
+2020,2020,2020,annual,OH,Ohio,1,1,1,1,4,True
+2020,2020,2020,annual,OR,Oregon,1,1,1,1,4,True
+2020,2020,2020,annual,UT,Utah,1,1,1,1,4,True
+2020,2020,2020,annual,VT,Vermont,1,1,1,1,4,True
+2020,2020,2020,annual,WA,Washington,1,1,1,1,4,True
+2020,2020,2020,annual,WY,Wyoming,1,1,1,1,4,True
+2021,2021,2021,annual,CO,Colorado,1,1,1,1,4,True
+2021,2021,2021,annual,DC,District of Columbia,1,1,1,1,4,True
+2021,2021,2021,annual,GA,Georgia,1,1,1,1,4,True
+2021,2021,2021,annual,HI,Hawaii,1,1,1,1,4,True
+2021,2021,2021,annual,MD,Maryland,1,1,1,1,4,True
+2021,2021,2021,annual,MI,Michigan,1,1,1,1,4,True
+2021,2021,2021,annual,MS,Mississippi,1,1,1,1,4,True
+2021,2021,2021,annual,NY,New York,1,1,1,1,4,True
+2021,2021,2021,annual,OH,Ohio,1,1,1,1,4,True
+2021,2021,2021,annual,OK,Oklahoma,1,1,1,1,4,True
+2021,2021,2021,annual,OR,Oregon,1,1,1,1,4,True
+2021,2021,2021,annual,PA,Pennsylvania,1,1,1,1,4,True
+2021,2021,2021,annual,TN,Tennessee,1,1,1,1,4,True
+2021,2021,2021,annual,TX,Texas,1,1,1,1,4,True
+2021,2021,2021,annual,WI,Wisconsin,1,1,1,1,4,True
+2022,2022,2022,annual,AZ,Arizona,1,1,1,1,4,True
+2022,2022,2022,annual,CA,California,1,1,1,1,4,True
+2022,2022,2022,annual,CT,Connecticut,1,1,1,1,4,True
+2022,2022,2022,annual,FL,Florida,1,1,1,1,4,True
+2022,2022,2022,annual,IA,Iowa,1,1,1,1,4,True
+2022,2022,2022,annual,ID,Idaho,1,1,1,1,4,True
+2022,2022,2022,annual,IN,Indiana,1,1,1,1,4,True
+2022,2022,2022,annual,ME,Maine,1,1,1,1,4,True
+2022,2022,2022,annual,MI,Michigan,1,1,1,1,4,True
+2022,2022,2022,annual,NV,Nevada,1,1,1,1,4,True
+2022,2022,2022,annual,OH,Ohio,1,1,1,1,4,True
+2022,2022,2022,annual,OR,Oregon,1,1,1,1,4,True
+2022,2022,2022,annual,RI,Rhode Island,1,1,1,1,4,True
+2022,2022,2022,annual,SC,South Carolina,1,1,1,1,4,True
+2022,2022,2022,annual,UT,Utah,1,1,1,1,4,True
+2022,2022,2022,annual,VA,Virginia,1,1,1,1,4,True
+2022,2022,2022,annual,VT,Vermont,1,1,1,1,4,True
+2022,2022,2022,annual,WI,Wisconsin,1,1,1,1,4,True

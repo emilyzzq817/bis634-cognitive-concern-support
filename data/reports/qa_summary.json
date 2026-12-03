@@ -1,0 +1,58 @@
+{
+  "dataset_id": "hfr9-rurv",
+  "source_name": "Alzheimer's Disease and Healthy Aging Data",
+  "source_rows_updated_at_utc": "2025-02-14T17:19:02+00:00",
+  "raw_file": "cdc_cognitive_decline_2015_2022_2026-12-01.csv",
+  "raw_sha256": "29ce2e6a7c43ab00cac850f2e943b033611035fbafd4b3101b847d25996efcf3",
+  "raw_rows": 22182,
+  "raw_columns": 31,
+  "clean_rows": 22182,
+  "numeric_estimate_rows": 14136,
+  "analysis_ready_rows": 14039,
+  "numeric_rows_without_confidence_intervals": 97,
+  "missing_or_suppressed_rows": 8046,
+  "annual_rows": 18051,
+  "pooled_rows": 4131,
+  "state_overall_numeric_rows": 820,
+  "state_period_profiles": 205,
+  "complete_state_period_profiles": 205,
+  "demographic_numeric_rows": 9003,
+  "analytical_key_duplicates": 0,
+  "source_rowid_duplicates": 19198,
+  "invalid_confidence_intervals": 0,
+  "out_of_range_estimates": 0,
+  "question_ids": [
+    "Q30",
+    "Q31",
+    "Q41",
+    "Q42"
+  ],
+  "years": [
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022
+  ],
+  "period_labels": [
+    "2015",
+    "2016",
+    "2017",
+    "2018",
+    "2019",
+    "2019-2022",
+    "2020",
+    "2021",
+    "2022"
+  ],
+  "interpretation_notes": [
+    "Q41 measures need for assistance, not inability to obtain assistance.",
+    "Q42 is reversed as 100 minus the reported discussion percentage only for priority-gap analyses.",
+    "Annual and 2019-2022 pooled estimates must not be combined in one trend series.",
+    "SCD is self-reported and is not an Alzheimer’s disease or dementia diagnosis.",
+    "Component percentages have different denominators and require standardization before a composite index."
+  ]
+}
