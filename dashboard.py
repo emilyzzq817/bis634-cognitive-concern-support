@@ -34,6 +34,20 @@ INDICATOR_OPTIONS = [
     {"label": "Needs assistance", "value": "needs_assistance"},
     {"label": "Talked to a professional", "value": "talked_to_professional"},
 ]
+WEIGHT_COMPONENTS = [
+    ("scd", "SCD prevalence", "Q30",
+     "Adults reporting memory loss that is happening more often or getting worse during the past 12 months.",
+     "Denominator: adults in the selected age group."),
+    ("function", "Functional difficulty", "Q31",
+     "Cognitive concerns that interfere with social activities or household chores.",
+     "Denominator: adults reporting SCD."),
+    ("assistance", "Assistance need", "Q41",
+     "Need for help with day-to-day activities because of memory changes.",
+     "Denominator: adults reporting SCD."),
+    ("discussion", "Discussion gap", "Q42",
+     "Adults who have not discussed their cognitive concerns with a health-care professional (100% minus the published discussion percentage).",
+     "Denominator: adults reporting SCD."),
+]
 YEARS = [{"label": str(year), "value": year} for year in range(2015, 2023)]
 STATES = [
     "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
@@ -64,16 +78,22 @@ dash_app.layout = html.Div([
         dcc.Tab(label="Priority Index", children=[html.Div([
             html.H2("Where might further investigation be useful?"),
             note("The index combines within-period percentile ranks. The four percentages have different denominators."),
+            html.Div(selector("Survey period", dcc.Dropdown(
+                id="index-period", options=[{"label": "2019–2022 pooled", "value": "2019-2022"}] +
+                [{"label": str(y), "value": str(y)} for y in range(2015, 2023)],
+                value="2019-2022", clearable=False)), className="period-control"),
+            note("Set a weight to 0 to exclude that component; higher weights give it more influence. "
+                 "The index combines percentile ranks within the selected period, not the raw percentages."),
             html.Div([
-                selector("Survey period", dcc.Dropdown(
-                    id="index-period", options=[{"label": "2019–2022 pooled", "value": "2019-2022"}] +
-                    [{"label": str(y), "value": str(y)} for y in range(2015, 2023)],
-                    value="2019-2022", clearable=False)),
-                *[selector(f"{label} weight", dcc.Slider(0, 3, 0.5, value=1,
-                   id=f"weight-{name}", marks={0: "0", 1: "1", 2: "2", 3: "3"}))
-                  for name, label in [("scd", "SCD"), ("function", "Function"),
-                                      ("assistance", "Assistance need"), ("discussion", "Discussion gap")]],
-            ], className="controls"),
+                html.Div([
+                    html.Div([html.Strong(f"{label} weight"), html.Span(qid, className="weight-code")]),
+                    html.P(description),
+                    html.Small(denominator),
+                    dcc.Slider(0, 3, 0.5, value=1, id=f"weight-{name}",
+                               marks={0: "0", 1: "1", 2: "2", 3: "3"}),
+                ], className="weight-card")
+                for name, label, qid, description, denominator in WEIGHT_COMPONENTS
+            ], className="weight-grid"),
             html.Div(id="index-context"),
             dcc.Graph(id="index-map"),
             dcc.Graph(id="index-ranking"),
