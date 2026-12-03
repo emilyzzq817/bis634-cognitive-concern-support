@@ -16,10 +16,6 @@ The source contains four cognitive-decline indicators:
 - need for assistance with day-to-day activities; and
 - discussion with a health-care professional.
 
-It does **not** contain a separate published indicator for people who need help
-but cannot obtain it. The pipeline therefore labels Q41 as `needs_assistance`,
-not `unmet_assistance`.
-
 The published table provides age, sex, and race/ethnicity strata but no
 education stratum.
 
