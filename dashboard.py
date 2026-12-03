@@ -74,6 +74,15 @@ dash_app.layout = html.Div([
         html.H1("From Cognitive Concern to Support", style={"marginBottom": "0.2rem"}),
         note("State-level CDC survey indicators for public-health planning. Not a clinical screening or prediction tool."),
     ], style={"marginBottom": "1.4rem"}),
+    html.Section([
+        html.H2("How to use this dashboard"),
+        html.Ol([
+            html.Li("Start with Priority Index: choose a survey period, then adjust the four weights to see how state priorities change."),
+            html.Li("Open Annual change to inspect the years actually observed for a state and indicator."),
+            html.Li("Use Population comparisons to compare published estimates and confidence intervals for groups within a state and year."),
+        ]),
+        html.P("Read Data & limitations before interpreting the results. These state-level survey estimates support public-health planning; they do not identify individuals or predict Alzheimer’s disease."),
+    ], className="user-guide"),
     dcc.Tabs([
         dcc.Tab(label="Priority Index", children=[html.Div([
             html.H2("Where might further investigation be useful?"),

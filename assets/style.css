@@ -1,4 +1,9 @@
 body { background: #f3f7f9; margin: 0; }
+.user-guide { background: #eaf4f8; border-left: 4px solid #247497; border-radius: 8px; padding: 0.9rem 1.2rem; margin-bottom: 1.4rem; }
+.user-guide h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+.user-guide ol { margin: 0.4rem 0; padding-left: 1.4rem; }
+.user-guide li { margin-bottom: 0.3rem; }
+.user-guide p { color: #34515f; font-size: 0.9rem; margin: 0.6rem 0 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0; }
 .tab-content { padding-top: 1rem; }
 .period-control { max-width: 300px; margin: 1.5rem 0; }
