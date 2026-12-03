@@ -84,11 +84,21 @@ Install dependencies with `python3 -m pip install -r requirements.txt`, then run
   at least one positive. The response includes each state's component raw
   percentages, within-period percentile ranks, weighted score, rank, and
   coverage/interpretation metadata. Invalid parameters return HTTP 400.
+- `GET /api/analysis/trend`: annual observations for required `state` and
+  `indicator` (`scd_prevalence`, `functional_difficulty`, `needs_assistance`,
+  `talked_to_professional`). Optional `start_year` and `end_year` default to
+  2015 and 2022. The response includes observed estimates and CIs, absent or
+  suppressed years, first-to-last percentage-point change, and an exploratory
+  OLS slope only with at least three observations. Two observations are labeled
+  `two_point_change`; fewer are `insufficient_data`. Invalid inputs return 400.
 
 Example: `/api/data/cleaned?state=CT&year=2022&period_type=annual&indicator=scd_prevalence&limit=10`.
 The API includes suppressed rows with null estimates and their original status
 and footnote, so callers can distinguish them from zeros. Analysis endpoints
-for trends and demographic gaps, plus the Dash interface, are the next stage.
+for demographic gaps and the Dash interface are the next stage.
+
+Trend example: `/api/analysis/trend?state=CT&indicator=talked_to_professional&start_year=2015&end_year=2022`.
+No missing years are interpolated, and 2019–2022 pooled estimates are excluded.
 
 The priority index is a transparent comparison tool. Its four components have
 different denominators, so each is converted to a 0–100 percentile rank among

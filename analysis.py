@@ -1,4 +1,4 @@
-"""Priority index over one published CDC survey period at a time."""
+"""Analyses over published CDC Cognitive Decline estimates."""
 
 from __future__ import annotations
 
@@ -8,15 +8,23 @@ from pathlib import Path
 
 
 WIDE_PATH = Path(__file__).resolve().parent / "data/processed/state_overall_wide.csv"
+LONG_PATH = Path(__file__).resolve().parent / "data/processed/cognitive_decline_clean_long.csv"
 COMPONENTS = {
     "scd": "scd_prevalence_pct",
     "function": "functional_difficulty_pct",
     "assistance": "needs_assistance_pct",
     "discussion": "discussion_gap_pct",
 }
+INDICATORS = {"scd_prevalence", "functional_difficulty", "needs_assistance",
+              "talked_to_professional"}
 
 
 def load_profiles(path: Path = WIDE_PATH) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as source:
+        return list(csv.DictReader(source))
+
+
+def load_long(path: Path = LONG_PATH) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as source:
         return list(csv.DictReader(source))
 
@@ -98,4 +106,65 @@ def priority_index(profiles: list[dict[str, str]], period: str,
             "interpretation": "Exploratory public-health prioritization; not a clinical risk or care-quality score.",
             "denominator_warning": "SCD prevalence and conditional SCD indicators have different denominators.",
         },
+    }
+
+
+def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
+                   start_year: int = 2015, end_year: int = 2022) -> dict:
+    if not state or len(state) != 2 or not state.isalpha():
+        raise ValueError("state must be a two-letter state/DC abbreviation")
+    state = state.upper()
+    if indicator not in INDICATORS:
+        raise ValueError(f"indicator must be one of: {', '.join(sorted(INDICATORS))}")
+    if not 2015 <= start_year <= end_year <= 2022:
+        raise ValueError("year range must be within 2015–2022, with start_year <= end_year")
+    matching = [row for row in rows if row["locationabbr"] == state
+                and row["location_level"] == "state_or_dc"
+                and row["period_type"] == "annual" and row["indicator"] == indicator
+                and row["is_overall_stratum"] == "True"
+                and start_year <= int(row["yearstart"]) <= end_year]
+    if not any(row["locationabbr"] == state and row["location_level"] == "state_or_dc"
+               for row in rows):
+        raise ValueError(f"unknown state/DC abbreviation: {state}")
+    by_year = {int(row["yearstart"]): row for row in matching}
+    observations = []
+    missing_years = []
+    for year in range(start_year, end_year + 1):
+        row = by_year.get(year)
+        if row is None:
+            missing_years.append({"year": year, "reason": "not_published"})
+        elif row["analysis_ready"] != "True":
+            missing_years.append({"year": year, "reason": row["estimate_status"]})
+        else:
+            observations.append({"year": year, "estimate_pct": float(row["data_value"]),
+                                 "ci_low": float(row["low_confidence_limit"]),
+                                 "ci_high": float(row["high_confidence_limit"])})
+    if len(observations) >= 3:
+        years = [point["year"] for point in observations]
+        values = [point["estimate_pct"] for point in observations]
+        mean_year = sum(years) / len(years)
+        mean_value = sum(values) / len(values)
+        slope = sum((year - mean_year) * (value - mean_value)
+                    for year, value in zip(years, values)) / sum(
+                        (year - mean_year) ** 2 for year in years)
+        classification = "exploratory_trend"
+    elif len(observations) == 2:
+        slope = None
+        classification = "two_point_change"
+    else:
+        slope = None
+        classification = "insufficient_data"
+    change = (observations[-1]["estimate_pct"] - observations[0]["estimate_pct"]
+              if len(observations) >= 2 else None)
+    return {
+        "parameters": {"state": state, "indicator": indicator,
+                       "start_year": start_year, "end_year": end_year},
+        "data": observations,
+        "analysis": {"classification": classification,
+                     "first_to_last_change_pp": round(change, 3) if change is not None else None,
+                     "slope_pp_per_year": round(slope, 3) if slope is not None else None},
+        "metadata": {"observations_used": len(observations),
+                     "missing_years": missing_years,
+                     "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
+                     "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
     }

@@ -7,7 +7,8 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 
-from analysis import COMPONENTS, available_periods, load_profiles, priority_index
+from analysis import (COMPONENTS, available_periods, load_long, load_profiles,
+                      priority_index, trend_analysis)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -119,6 +120,23 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
         try:
             weights = {name: float(request.args.get(f"w_{name}", "1")) for name in COMPONENTS}
             result = priority_index(load_profiles(), request.args.get("period", "2019-2022"), weights)
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
+    @app.get("/api/analysis/trend")
+    def trend_endpoint():
+        allowed = {"state", "indicator", "start_year", "end_year"}
+        unknown = set(request.args) - allowed
+        if unknown:
+            return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
+        try:
+            result = trend_analysis(
+                load_long(), request.args.get("state", ""),
+                request.args.get("indicator", ""),
+                int(request.args.get("start_year", "2015")),
+                int(request.args.get("end_year", "2022")),
+            )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify(result)
