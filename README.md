@@ -91,14 +91,26 @@ Install dependencies with `python3 -m pip install -r requirements.txt`, then run
   suppressed years, first-to-last percentage-point change, and an exploratory
   OLS slope only with at least three observations. Two observations are labeled
   `two_point_change`; fewer are `insufficient_data`. Invalid inputs return 400.
+- `GET /api/analysis/demographic-gap`: required `state`, `year`, `indicator`,
+  and `group_by` (`age`, `sex`, or `race_ethnicity`). Compares available groups
+  within the same annual state/year/indicator. The response includes each
+  estimate and CI, pairwise percentage-point differences, and omitted groups
+  with suppression/missingness reasons. Fewer than two available groups returns
+  `insufficient_groups`, not a misleading zero difference. Invalid inputs
+  return 400.
 
 Example: `/api/data/cleaned?state=CT&year=2022&period_type=annual&indicator=scd_prevalence&limit=10`.
 The API includes suppressed rows with null estimates and their original status
 and footnote, so callers can distinguish them from zeros. Analysis endpoints
-for demographic gaps and the Dash interface are the next stage.
+for all three analyses are now present; the Dash interface is the next stage.
 
 Trend example: `/api/analysis/trend?state=CT&indicator=talked_to_professional&start_year=2015&end_year=2022`.
 No missing years are interpolated, and 2019–2022 pooled estimates are excluded.
+
+Demographic example: `/api/analysis/demographic-gap?state=CT&year=2022&indicator=talked_to_professional&group_by=sex`.
+Race/ethnicity coverage is sparse, so only comparisons with at least two
+published, analysis-ready estimates are shown. Percentage-point differences
+alone do not establish statistical significance.
 
 The priority index is a transparent comparison tool. Its four components have
 different denominators, so each is converted to a 0–100 percentile rank among

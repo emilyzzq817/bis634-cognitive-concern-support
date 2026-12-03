@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import math
 from pathlib import Path
+from itertools import combinations
 
 
 WIDE_PATH = Path(__file__).resolve().parent / "data/processed/state_overall_wide.csv"
@@ -17,6 +18,13 @@ COMPONENTS = {
 }
 INDICATORS = {"scd_prevalence", "functional_difficulty", "needs_assistance",
               "talked_to_professional"}
+GROUPS = {
+    "age": {"5064": "50-64 years", "65PLUS": "65 years or older"},
+    "sex": {"MALE": "Male", "FEMALE": "Female"},
+    "race_ethnicity": {"WHT": "White, non-Hispanic", "BLK": "Black, non-Hispanic",
+                       "HIS": "Hispanic", "ASN": "Asian/Pacific Islander",
+                       "NAA": "Native Am/Alaskan Native"},
+}
 
 
 def load_profiles(path: Path = WIDE_PATH) -> list[dict[str, str]]:
@@ -167,4 +175,66 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
                      "missing_years": missing_years,
                      "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
                      "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
+    }
+
+
+def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
+                    indicator: str, group_by: str) -> dict:
+    if not state or len(state) != 2 or not state.isalpha():
+        raise ValueError("state must be a two-letter state/DC abbreviation")
+    state = state.upper()
+    if not any(row["locationabbr"] == state and row["location_level"] == "state_or_dc"
+               for row in rows):
+        raise ValueError(f"unknown state/DC abbreviation: {state}")
+    if not 2015 <= year <= 2022:
+        raise ValueError("year must be within 2015–2022")
+    if indicator not in INDICATORS:
+        raise ValueError(f"indicator must be one of: {', '.join(sorted(INDICATORS))}")
+    if group_by not in GROUPS:
+        raise ValueError("group_by must be age, sex, or race_ethnicity")
+
+    selected = [row for row in rows if row["locationabbr"] == state
+                and row["location_level"] == "state_or_dc"
+                and row["period_type"] == "annual" and int(row["yearstart"]) == year
+                and row["indicator"] == indicator]
+    if group_by == "age":
+        selected = [row for row in selected if row["stratificationid2"] == "OVERALL"]
+        by_group = {row["stratificationid1"]: row for row in selected}
+    else:
+        category = "Sex" if group_by == "sex" else "Race/Ethnicity"
+        selected = [row for row in selected if row["stratificationid1"] == "AGE_OVERALL"
+                    and row["stratificationcategory2"] == category]
+        by_group = {row["stratificationid2"]: row for row in selected}
+
+    available = []
+    excluded = []
+    for group_id, label in GROUPS[group_by].items():
+        row = by_group.get(group_id)
+        if row is None:
+            excluded.append({"group_id": group_id, "group": label,
+                             "reason": "not_published"})
+        elif row["analysis_ready"] != "True":
+            excluded.append({"group_id": group_id, "group": label,
+                             "reason": row["estimate_status"],
+                             "footnote": row["data_value_footnote"] or None})
+        else:
+            available.append({"group_id": group_id, "group": label,
+                              "estimate_pct": float(row["data_value"]),
+                              "ci_low": float(row["low_confidence_limit"]),
+                              "ci_high": float(row["high_confidence_limit"])})
+    comparisons = []
+    for first, second in combinations(available, 2):
+        difference = first["estimate_pct"] - second["estimate_pct"]
+        comparisons.append({"group_1": first["group"], "group_2": second["group"],
+                            "difference_pp_group_1_minus_2": round(difference, 3),
+                            "absolute_difference_pp": round(abs(difference), 3)})
+    return {
+        "parameters": {"state": state, "year": year, "indicator": indicator,
+                       "group_by": group_by},
+        "data": available, "comparisons": comparisons,
+        "metadata": {"groups_expected": len(GROUPS[group_by]),
+                     "groups_available": len(available), "groups_excluded": excluded,
+                     "comparison_status": "available" if comparisons else "insufficient_groups",
+                     "denominator_note": "Q30 is among the selected age population; Q31/Q41/Q42 are among respondents reporting SCD.",
+                     "limitations": "Within-state annual percentage-point comparisons only; no significance or individual-level inference."},
     }

@@ -7,8 +7,8 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 
-from analysis import (COMPONENTS, available_periods, load_long, load_profiles,
-                      priority_index, trend_analysis)
+from analysis import (COMPONENTS, available_periods, demographic_gap, load_long,
+                      load_profiles, priority_index, trend_analysis)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -136,6 +136,22 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
                 request.args.get("indicator", ""),
                 int(request.args.get("start_year", "2015")),
                 int(request.args.get("end_year", "2022")),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
+    @app.get("/api/analysis/demographic-gap")
+    def demographic_gap_endpoint():
+        allowed = {"state", "year", "indicator", "group_by"}
+        unknown = set(request.args) - allowed
+        if unknown:
+            return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
+        try:
+            result = demographic_gap(
+                load_long(), request.args.get("state", ""),
+                int(request.args.get("year", "0")),
+                request.args.get("indicator", ""), request.args.get("group_by", ""),
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
