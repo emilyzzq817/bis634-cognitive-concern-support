@@ -1,0 +1,7 @@
+body { background: #f3f7f9; margin: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0; }
+.tab-content { padding-top: 1rem; }
+@media (max-width: 700px) {
+  .controls { display: block; }
+  .controls > div { margin-bottom: 1.2rem; }
+}

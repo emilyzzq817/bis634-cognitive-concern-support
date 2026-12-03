@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from flask import Flask, jsonify, request
@@ -110,6 +111,12 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
     @app.get("/api/metadata/periods")
     def periods():
         return jsonify({"data": available_periods(load_profiles())})
+
+    @app.get("/api/metadata/pipeline")
+    def pipeline():
+        report_path = ROOT / "data" / "reports" / "qa_summary.json"
+        with report_path.open(encoding="utf-8") as source:
+            return jsonify(json.load(source))
 
     @app.get("/api/analysis/priority-index")
     def priority_index_endpoint():

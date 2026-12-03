@@ -64,7 +64,11 @@ analysis tables.
 ## API foundation
 
 Install dependencies with `python3 -m pip install -r requirements.txt`, then run
-`flask --app app run --debug` locally. The explicit API currently exposes:
+`python3 dashboard.py` locally and open `http://127.0.0.1:8050/dashboard/`.
+The dashboard and API share one Flask server. Dash callbacks call the HTTP API
+routes to fetch results; for deployment, use a threaded WSGI server (for
+example `gunicorn --workers 1 --threads 4 'dashboard:server'`) so these
+requests can be served concurrently. The explicit API exposes:
 
 - `GET /api/schema`: cleaned-table fields, filter names, data types, and interpretation notes.
 - `GET /api/data/cleaned`: filtered and paginated cleaned records. Optional filters:
@@ -98,7 +102,7 @@ Install dependencies with `python3 -m pip install -r requirements.txt`, then run
 Example: `/api/data/cleaned?state=CT&year=2022&period_type=annual&indicator=scd_prevalence&limit=10`.
 The API includes suppressed rows with null estimates and their original status
 and footnote, so callers can distinguish them from zeros. Analysis endpoints
-for all three analyses are now present; the Dash interface is the next stage.
+for all three analyses are present and used by the Dash interface.
 
 Trend example: `/api/analysis/trend?state=CT&indicator=talked_to_professional&start_year=2015&end_year=2022`.
 No missing years are interpolated, and 2019–2022 pooled estimates are excluded.
