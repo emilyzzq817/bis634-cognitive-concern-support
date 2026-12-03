@@ -66,7 +66,7 @@ analysis tables.
 Install dependencies with `python3 -m pip install -r requirements.txt`, then run
 `python3 dashboard.py` locally and open `http://127.0.0.1:8050/dashboard/`.
 The dashboard and API share one Flask server. Dash callbacks call the HTTP API
-routes to fetch results; for deployment, use a threaded WSGI server (for
+routes over loopback within the deployed service to fetch results; for deployment, use a threaded WSGI server (for
 example `gunicorn --workers 1 --threads 4 'dashboard:server'`) so these
 requests can be served concurrently. The explicit API exposes:
 

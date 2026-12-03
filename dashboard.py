@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -14,8 +15,10 @@ from app import app as server
 
 
 def api_get(path: str, **parameters) -> dict:
-    """Call the public Flask route over HTTP, using the dashboard's host."""
-    url = request.host_url.rstrip("/") + path
+    """Call the same service's documented Flask API over local HTTP."""
+    port = os.environ.get("PORT")
+    origin = f"http://127.0.0.1:{port}" if port else request.host_url.rstrip("/")
+    url = origin + path
     if parameters:
         url += "?" + urlencode(parameters)
     with urlopen(url, timeout=15) as response:
