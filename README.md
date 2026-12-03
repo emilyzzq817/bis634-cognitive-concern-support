@@ -77,11 +77,25 @@ Install dependencies with `python3 -m pip install -r requirements.txt`, then run
   (maximum 500); `offset` defaults to 0. The response contains `parameters`,
   `data`, and `metadata` (`total_matching`, `returned`, `next_offset`,
   `source_file`). Invalid parameters return HTTP 400 with an `error` field.
+- `GET /api/metadata/periods`: available annual and pooled periods with complete-profile counts.
+- `GET /api/analysis/priority-index`: state ranking for one `period` (default
+  `2019-2022` pooled). Optional weights `w_scd`, `w_function`, `w_assistance`,
+  and `w_discussion` default to 1. Weights must be finite and nonnegative, with
+  at least one positive. The response includes each state's component raw
+  percentages, within-period percentile ranks, weighted score, rank, and
+  coverage/interpretation metadata. Invalid parameters return HTTP 400.
 
 Example: `/api/data/cleaned?state=CT&year=2022&period_type=annual&indicator=scd_prevalence&limit=10`.
 The API includes suppressed rows with null estimates and their original status
 and footnote, so callers can distinguish them from zeros. Analysis endpoints
-and the Dash interface are the next implementation stage.
+for trends and demographic gaps, plus the Dash interface, are the next stage.
+
+The priority index is a transparent comparison tool. Its four components have
+different denominators, so each is converted to a 0–100 percentile rank among
+states in the selected period before weighting. Pooled and annual estimates are
+never combined in one ranking. The default pooled period offers broader state
+coverage than a single annual year. Scores are not clinical risks or measures
+of health-care quality.
 
 ## Source
 

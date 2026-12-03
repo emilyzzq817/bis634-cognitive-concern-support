@@ -7,6 +7,8 @@ from pathlib import Path
 
 from flask import Flask, jsonify, request
 
+from analysis import COMPONENTS, available_periods, load_profiles, priority_index
+
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "processed" / "cognitive_decline_clean_long.csv"
@@ -103,6 +105,23 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
                          "next_offset": offset + limit if offset + limit < total else None,
                          "source_file": data_path.name},
         })
+
+    @app.get("/api/metadata/periods")
+    def periods():
+        return jsonify({"data": available_periods(load_profiles())})
+
+    @app.get("/api/analysis/priority-index")
+    def priority_index_endpoint():
+        allowed = {"period"} | {f"w_{name}" for name in COMPONENTS}
+        unknown = set(request.args) - allowed
+        if unknown:
+            return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
+        try:
+            weights = {name: float(request.args.get(f"w_{name}", "1")) for name in COMPONENTS}
+            result = priority_index(load_profiles(), request.args.get("period", "2019-2022"), weights)
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
 
     return app
 
