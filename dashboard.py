@@ -56,8 +56,17 @@ STATES = [
     "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 ]
 STATE_OPTIONS = [{"label": state, "value": state} for state in STATES]
-CARD = {"padding": "1.2rem", "background": "white", "borderRadius": "12px",
-        "boxShadow": "0 2px 12px #dfe6eb", "marginBottom": "1rem"}
+CARD = {"padding": "1.5rem", "background": "white", "borderRadius": "18px",
+        "boxShadow": "0 14px 38px rgba(24, 52, 69, 0.07)", "marginBottom": "1rem"}
+CHART_STYLE = {"font": {"family": "Arial, sans-serif", "color": "#183449"},
+               "paper_bgcolor": "#ffffff", "plot_bgcolor": "#ffffff"}
+
+
+def chart_layout(fig, **kwargs):
+    fig.update_layout(**CHART_STYLE, **kwargs)
+    fig.update_xaxes(showgrid=True, gridcolor="#edf2f4", zeroline=False)
+    fig.update_yaxes(showgrid=True, gridcolor="#edf2f4", zeroline=False)
+    return fig
 
 
 def selector(label, control):
@@ -71,9 +80,11 @@ def note(text):
 
 dash_app.layout = html.Div([
     html.Header([
+        html.Div("BIS 634  /  PUBLIC HEALTH INFORMATICS", className="eyebrow"),
         html.H1("From Cognitive Concern to Support", style={"marginBottom": "0.2rem"}),
-        note("State-level CDC survey indicators for public-health planning. Not a clinical screening or prediction tool."),
-    ], style={"marginBottom": "1.4rem"}),
+        html.P("Explore where reported cognitive concerns, daily difficulty, assistance needs, and healthcare discussion differ across U.S. states.", className="hero-subtitle"),
+        html.Div("State-level survey evidence · 2015–2022 · CDC Healthy Aging Data", className="hero-meta"),
+    ], className="hero"),
     html.Section([
         html.H2("How to use this dashboard"),
         html.Ol([
@@ -103,9 +114,11 @@ dash_app.layout = html.Div([
                 ], className="weight-card")
                 for name, label, qid, description, denominator in WEIGHT_COMPONENTS
             ], className="weight-grid"),
-            html.Div(id="index-context"),
-            dcc.Graph(id="index-map"),
-            dcc.Graph(id="index-ranking"),
+            html.Div(id="index-context", className="result-context"),
+            html.Div([
+                dcc.Graph(id="index-map", className="chart-panel"),
+                dcc.Graph(id="index-ranking", className="chart-panel"),
+            ], className="index-charts"),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -119,7 +132,8 @@ dash_app.layout = html.Div([
                 selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
                                                     value=2022, clearable=False)),
             ], className="controls"),
-            html.Div(id="trend-context"), dcc.Graph(id="trend-chart"),
+            html.Div(id="trend-context", className="result-context"),
+            dcc.Graph(id="trend-chart", className="chart-panel"),
             note("Only observed annual points are plotted. Two points support a change comparison; at least three support an exploratory slope."),
         ], style=CARD)]),
         dcc.Tab(label="Population comparisons", children=[html.Div([
@@ -137,7 +151,8 @@ dash_app.layout = html.Div([
                              {"label": "Race/ethnicity", "value": "race_ethnicity"}],
                     value="sex", clearable=False)),
             ], className="controls"),
-            html.Div(id="demo-context"), dcc.Graph(id="demo-chart"),
+            html.Div(id="demo-context", className="result-context"),
+            dcc.Graph(id="demo-chart", className="chart-panel"),
             note("Compare published estimates and their confidence intervals. A percentage-point difference alone does not establish statistical significance."),
         ], style=CARD)]),
         dcc.Tab(label="Data & limitations", children=[html.Div([
@@ -151,8 +166,7 @@ dash_app.layout = html.Div([
             html.A("View API schema", href="/api/schema", target="_blank"),
         ], style=CARD)]),
     ]),
-], style={"maxWidth": "1200px", "margin": "auto", "padding": "2rem",
-          "fontFamily": "Arial, sans-serif", "color": "#153044"})
+    ], className="app-shell")
 
 
 @dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "figure"),
@@ -172,20 +186,23 @@ def update_index(period, scd, function, assistance, discussion):
     rows = result["data"]
     mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
         z=[r["score"] for r in rows], locationmode="USA-states",
-        text=[r["state_name"] for r in rows], colorscale="YlOrRd",
+        text=[r["state_name"] for r in rows], colorscale="Tealgrn",
+        zmin=0, zmax=100, hovertemplate="%{text}<br>Index: %{z:.1f}<extra></extra>",
         colorbar_title="Index"))
     mapping.update_geos(scope="usa", fitbounds="locations")
-    mapping.update_layout(title="State priority index", margin=dict(l=0, r=0, t=45, b=0))
+    chart_layout(mapping, title="State priority index", margin=dict(l=0, r=0, t=50, b=0),
+                 height=440)
     top = rows[:15][::-1]
     ranking = go.Figure(go.Bar(x=[r["score"] for r in top],
                                y=[r["state_name"] for r in top], orientation="h",
                                marker_color="#286b8d"))
-    ranking.update_layout(title="Top 15 states among available profiles",
-                          xaxis_title="Weighted percentile score (0–100)",
-                          margin=dict(l=130, r=30, t=50, b=50))
+    chart_layout(ranking, title="Top 15 available states",
+                 xaxis_title="Weighted percentile score (0–100)",
+                 xaxis_range=[0, 100], height=440,
+                 margin=dict(l=120, r=20, t=50, b=50))
     meta = result["metadata"]
-    context = (f"{meta['states_included']} of {meta['states_in_period']} published state profiles included. "
-               f"Gray states have no score for this period. {meta['interpretation']}")
+    context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
+               f"for {period}. Gray states have no score. {meta['interpretation']}")
     return mapping, ranking, context
 
 
@@ -206,18 +223,31 @@ def update_trend(state, indicator, start, end):
         error_y=dict(type="data", symmetric=False,
                      array=[p["ci_high"] - p["estimate_pct"] for p in points],
                      arrayminus=[p["estimate_pct"] - p["ci_low"] for p in points]),
-        marker=dict(size=9, color="#286b8d")))
-    fig.update_layout(title="Published annual estimates with confidence intervals",
-                      xaxis=dict(title="Survey year", dtick=1, range=[start - 0.3, end + 0.3]),
-                      yaxis=dict(title="Percentage", range=[0, 100]))
+        marker=dict(size=10, color="#087e83"), line=dict(color="#087e83", width=2)))
+    if points:
+        low = min(p["ci_low"] for p in points)
+        high = max(p["ci_high"] for p in points)
+        pad = max(3, (high - low) * 0.15)
+        y_range = [max(0, low - pad), min(100, high + pad)]
+    else:
+        y_range = [0, 100]
+        fig.add_annotation(text="No published estimate for this selection", x=0.5, y=0.5,
+                           xref="paper", yref="paper", showarrow=False)
+    chart_layout(fig, title="Published annual estimates with 95% confidence intervals",
+                 height=430, xaxis=dict(title="Survey year", dtick=1, range=[start - 0.3, end + 0.3]),
+                 yaxis=dict(title="Percentage", range=y_range, ticksuffix="%"))
     analysis = result["analysis"]
     missing = result["metadata"]["missing_years"]
-    summary = [f"{len(points)} observed years; {len(missing)} missing or suppressed years.",
-               f"Classification: {analysis['classification']}."]
+    labels = {"exploratory_trend": "Exploratory trend", "two_point_change": "Two-point change",
+              "insufficient_data": "Insufficient data for change or trend"}
+    summary = [f"{len(points)} observed year(s): {', '.join(str(p['year']) for p in points) or 'none'}.",
+               f"{len(missing)} missing or suppressed year(s). {labels[analysis['classification']]}."]
     if analysis["first_to_last_change_pp"] is not None:
         summary.append(f"First-to-last change: {analysis['first_to_last_change_pp']} percentage points.")
     if analysis["slope_pp_per_year"] is not None:
         summary.append(f"Exploratory slope: {analysis['slope_pp_per_year']} percentage points/year.")
+    if missing:
+        summary.append("No interpolation was used.")
     context = " ".join(summary)
     return fig, context
 
@@ -232,21 +262,34 @@ def update_demographic(state, year, indicator, group_by):
     except Exception as error:
         return go.Figure(), f"API request failed: {error}"
     rows = result["data"]
-    fig = go.Figure(go.Bar(x=[r["group"] for r in rows],
-        y=[r["estimate_pct"] for r in rows], marker_color="#286b8d",
-        error_y=dict(type="data", symmetric=False,
+    fig = go.Figure(go.Scatter(x=[r["estimate_pct"] for r in rows],
+        y=[r["group"] for r in rows], mode="markers",
+        marker=dict(size=12, color="#087e83"),
+        error_x=dict(type="data", symmetric=False,
                      array=[r["ci_high"] - r["estimate_pct"] for r in rows],
                      arrayminus=[r["estimate_pct"] - r["ci_low"] for r in rows])))
-    fig.update_layout(title="Available subgroup estimates with confidence intervals",
-                      yaxis=dict(title="Percentage", range=[0, 100]))
+    if not rows:
+        fig.add_annotation(text="No published group estimates for this selection", x=0.5, y=0.5,
+                           xref="paper", yref="paper", showarrow=False)
+    if rows:
+        low = min(r["ci_low"] for r in rows)
+        high = max(r["ci_high"] for r in rows)
+        pad = max(3, (high - low) * 0.15)
+        x_range = [max(0, low - pad), min(100, high + pad)]
+    else:
+        x_range = [0, 100]
+    chart_layout(fig, title="Available group estimates with 95% confidence intervals",
+                 height=400, xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
+                 yaxis=dict(autorange="reversed"),
+                 margin=dict(l=175, r=40, t=60, b=60))
     meta = result["metadata"]
     omitted = ", ".join(f"{r['group']} ({r['reason']})" for r in meta["groups_excluded"])
     differences = "; ".join(
         f"{r['group_1']} minus {r['group_2']}: {r['difference_pp_group_1_minus_2']:+g} percentage points"
         for r in result["comparisons"])
     context = (f"{meta['groups_available']} of {meta['groups_expected']} groups available. "
-               f"{differences or 'Insufficient groups for comparison.'} "
-               f"Omitted: {omitted or 'none'}.")
+               f"{differences + '.' if differences else 'Insufficient groups for comparison.'} "
+               f"Omitted: {omitted or 'none'}. Differences are descriptive, not significance tests.")
     return fig, context
 
 
