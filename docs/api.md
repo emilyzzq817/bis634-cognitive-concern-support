@@ -52,7 +52,10 @@ Example: `/api/analysis/priority-index?period=2019-2022&w_scd=2&w_function=1&w_a
 
 Response: `data` contains state code/name, `rank`, weighted `score`,
 `component_percentiles`, and `component_percentages`. `metadata` contains
-period type, included/excluded state counts, normalization, and cautions.
+period type, included/excluded state counts, normalization, cautions, and
+`weight_sensitivity`: overlap between the selected and equal-weight top ten,
+plus states entering and leaving the top ten. Both rankings use the same
+period and complete-profile state set.
 Each component is converted to a 0–100 percentile rank within one period
 before weighting. This is an exploratory prioritization index, not a
 validated clinical risk score.

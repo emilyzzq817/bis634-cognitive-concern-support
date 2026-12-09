@@ -49,6 +49,13 @@ def _typed(row: dict[str, str]) -> dict:
     return result
 
 
+def _integer_arg(name: str, default: int) -> int:
+    try:
+        return int(request.args.get(name, str(default)))
+    except ValueError as error:
+        raise ValueError(f"{name} must be an integer") from error
+
+
 def create_app(data_path: Path = DATA_PATH) -> Flask:
     app = Flask(__name__)
 
@@ -145,8 +152,8 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
             result = trend_analysis(
                 load_long(), request.args.get("state", ""),
                 request.args.get("indicator", ""),
-                int(request.args.get("start_year", "2015")),
-                int(request.args.get("end_year", "2022")),
+                _integer_arg("start_year", 2015),
+                _integer_arg("end_year", 2022),
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
@@ -161,7 +168,7 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
         try:
             result = demographic_gap(
                 load_long(), request.args.get("state", ""),
-                int(request.args.get("year", "0")),
+                _integer_arg("year", 0),
                 request.args.get("indicator", ""), request.args.get("group_by", ""),
             )
         except ValueError as error:

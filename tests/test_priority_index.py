@@ -17,6 +17,18 @@ class PriorityIndexTests(unittest.TestCase):
         self.assertEqual(result["data"][0]["rank"], 1)
         self.assertGreaterEqual(result["data"][0]["score"], result["data"][-1]["score"])
         self.assertTrue(all(0 <= row["score"] <= 100 for row in result["data"]))
+        sensitivity = result["metadata"]["weight_sensitivity"]
+        self.assertEqual(sensitivity["top_n_overlap"], 10)
+        self.assertEqual(sensitivity["entered_top_n"], [])
+        self.assertEqual(sensitivity["left_top_n"], [])
+
+    def test_weight_change_reports_top_ten_turnover(self):
+        result = priority_index(load_profiles(), "2019-2022",
+                                {"scd": 3, "function": 0, "assistance": 0, "discussion": 0})
+        sensitivity = result["metadata"]["weight_sensitivity"]
+        self.assertEqual(sensitivity["top_n_overlap"], 5)
+        self.assertEqual(len(sensitivity["entered_top_n"]), 5)
+        self.assertEqual(len(sensitivity["left_top_n"]), 5)
 
     def test_invalid_weights(self):
         profiles = load_profiles()

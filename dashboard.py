@@ -115,6 +115,7 @@ dash_app.layout = html.Div([
                 for name, label, qid, description, denominator in WEIGHT_COMPONENTS
             ], className="weight-grid"),
             html.Div(id="index-context", className="result-context"),
+            html.Div(id="index-sensitivity", className="result-context sensitivity-context"),
             note("Click a colored state on the map to inspect its four indicators and current rank."),
             html.Div([
                 dcc.Graph(id="index-map", className="chart-panel"),
@@ -173,19 +174,19 @@ dash_app.layout = html.Div([
 
 
 @dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "figure"),
-                   Output("index-context", "children"),
+                   Output("index-context", "children"), Output("index-sensitivity", "children"),
                    Input("index-period", "value"), Input("weight-scd", "value"),
                    Input("weight-function", "value"), Input("weight-assistance", "value"),
                    Input("weight-discussion", "value"))
 def update_index(period, scd, function, assistance, discussion):
     if sum([scd, function, assistance, discussion]) == 0:
-        return go.Figure(), go.Figure(), "Set at least one weight above zero."
+        return go.Figure(), go.Figure(), "Set at least one weight above zero.", ""
     try:
         result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
                          w_function=function, w_assistance=assistance,
                          w_discussion=discussion)
     except Exception as error:
-        return go.Figure(), go.Figure(), f"API request failed: {error}"
+        return go.Figure(), go.Figure(), f"API request failed: {error}", ""
     rows = result["data"]
     mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
         z=[r["score"] for r in rows], locationmode="USA-states",
@@ -206,7 +207,14 @@ def update_index(period, scd, function, assistance, discussion):
     meta = result["metadata"]
     context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
                f"for {period}. Gray states have no score. {meta['interpretation']}")
-    return mapping, ranking, context
+    sensitivity = meta["weight_sensitivity"]
+    stability = (f"Weight sensitivity: {sensitivity['top_n_overlap']} of the top "
+                 f"{sensitivity['top_n']} states also appear in the equal-weight top "
+                 f"{sensitivity['top_n']} for this period.")
+    if sensitivity["entered_top_n"]:
+        stability += (f" Entered: {', '.join(sensitivity['entered_top_n'])}. "
+                      f"Left: {', '.join(sensitivity['left_top_n'])}.")
+    return mapping, ranking, context, stability
 
 
 @dash_app.callback(Output("state-detail", "children"),

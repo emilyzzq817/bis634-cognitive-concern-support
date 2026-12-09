@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import math
+from functools import lru_cache
 from pathlib import Path
 from itertools import combinations
 
@@ -27,11 +28,13 @@ GROUPS = {
 }
 
 
+@lru_cache(maxsize=2)
 def load_profiles(path: Path = WIDE_PATH) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as source:
         return list(csv.DictReader(source))
 
 
+@lru_cache(maxsize=2)
 def load_long(path: Path = LONG_PATH) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as source:
         return list(csv.DictReader(source))
@@ -103,6 +106,15 @@ def priority_index(profiles: list[dict[str, str]], period: str,
     results.sort(key=lambda row: (-row["score"], row["state"]))
     for rank, row in enumerate(results, start=1):
         row["rank"] = rank
+    baseline = sorted(
+        ((sum(normalized[name][index] for name in COMPONENTS) / len(COMPONENTS),
+          row["locationabbr"]) for index, row in enumerate(complete)),
+        key=lambda item: (-item[0], item[1]),
+    )
+    top_count = min(10, len(results))
+    selected_top = [row["state"] for row in results[:top_count]]
+    baseline_top = [state for _score, state in baseline[:top_count]]
+    overlap = len(set(selected_top) & set(baseline_top))
     return {
         "parameters": {"period": period, "weights": weights},
         "data": results,
@@ -113,6 +125,13 @@ def priority_index(profiles: list[dict[str, str]], period: str,
             "normalization": "within-period average-tie percentile rank, 0–100",
             "interpretation": "Exploratory public-health prioritization; not a clinical risk or care-quality score.",
             "denominator_warning": "SCD prevalence and conditional SCD indicators have different denominators.",
+            "weight_sensitivity": {
+                "reference_weights": {name: 1 for name in COMPONENTS},
+                "top_n": top_count,
+                "top_n_overlap": overlap,
+                "entered_top_n": [state for state in selected_top if state not in baseline_top],
+                "left_top_n": [state for state in baseline_top if state not in selected_top],
+            },
         },
     }
 

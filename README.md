@@ -124,7 +124,10 @@ different denominators, so each is converted to a 0–100 percentile rank among
 states in the selected period before weighting. Pooled and annual estimates are
 never combined in one ranking. The default pooled period offers broader state
 coverage than a single annual year. Scores are not clinical risks or measures
-of health-care quality.
+of health-care quality. The dashboard reports how many states in the selected
+top ten also appear in the equal-weight top ten, making weight sensitivity
+visible. Analysis CSVs are cached in each server process after first use;
+restart the service after replacing a processed data snapshot.
 
 ## Source
 
