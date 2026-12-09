@@ -88,7 +88,7 @@ dash_app.layout = html.Div([
     html.Section([
         html.H2("How to use this dashboard"),
         html.Ol([
-            html.Li("Start with Priority Index: choose a survey period, then adjust the four weights to see how state priorities change."),
+            html.Li("Start with Priority Index: choose a period, adjust the weights, and click a colored state to inspect its profile."),
             html.Li("Open Annual change to inspect the years actually observed for a state and indicator."),
             html.Li("Use Population comparisons to compare published estimates and confidence intervals for groups within a state and year."),
         ]),
@@ -115,10 +115,13 @@ dash_app.layout = html.Div([
                 for name, label, qid, description, denominator in WEIGHT_COMPONENTS
             ], className="weight-grid"),
             html.Div(id="index-context", className="result-context"),
+            note("Click a colored state on the map to inspect its four indicators and current rank."),
             html.Div([
                 dcc.Graph(id="index-map", className="chart-panel"),
                 dcc.Graph(id="index-ranking", className="chart-panel"),
             ], className="index-charts"),
+            html.Div(id="state-detail", className="state-detail", children=
+                     "Select a state on the map to view its profile."),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -204,6 +207,53 @@ def update_index(period, scd, function, assistance, discussion):
     context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
                f"for {period}. Gray states have no score. {meta['interpretation']}")
     return mapping, ranking, context
+
+
+@dash_app.callback(Output("state-detail", "children"),
+                   Input("index-map", "clickData"), Input("index-period", "value"),
+                   Input("weight-scd", "value"), Input("weight-function", "value"),
+                   Input("weight-assistance", "value"), Input("weight-discussion", "value"))
+def update_state_detail(click_data, period, scd, function, assistance, discussion):
+    if not click_data or not click_data.get("points"):
+        return "Select a state on the map to view its profile."
+    state = click_data["points"][0].get("location")
+    if state not in STATES:
+        return "Select a colored state with an available score."
+    if sum([scd, function, assistance, discussion]) == 0:
+        return "Set at least one weight above zero to view the state profile."
+    try:
+        result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
+                         w_function=function, w_assistance=assistance,
+                         w_discussion=discussion)
+    except Exception as error:
+        return f"State profile request failed: {error}"
+    row = next((item for item in result["data"] if item["state"] == state), None)
+    if row is None:
+        return f"{state} has no complete four-indicator profile for {period}."
+    metrics = [
+        html.Div([
+            html.Div([html.Strong(label), html.Span(qid, className="weight-code")]),
+            html.Div(f"{row['component_percentages'][name]:.1f}%", className="metric-value"),
+            html.Small(f"Percentile rank: {row['component_percentiles'][name]:.1f} / 100 among scored states"),
+            html.Small(denominator),
+        ], className="metric-card")
+        for name, label, qid, _description, denominator in WEIGHT_COMPONENTS
+    ]
+    return html.Div([
+        html.Div([
+            html.Div([
+                html.H3(f"{row['state_name']} profile"),
+                html.P(f"{period} · State-level CDC survey estimates"),
+            ]),
+            html.Div([html.Strong(f"#{row['rank']}"),
+                      html.Span(f" of {len(result['data'])} scored · index {row['score']:.1f}/100")],
+                     className="state-rank"),
+        ], className="state-detail-header"),
+        html.Div(metrics, className="metric-grid"),
+        html.P("Percentiles compare each component with other scored states in this period. "
+               "The four raw percentages have different denominators and are not added directly.",
+               className="state-detail-footnote"),
+    ])
 
 
 @dash_app.callback(Output("trend-chart", "figure"), Output("trend-context", "children"),
