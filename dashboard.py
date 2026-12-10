@@ -7,7 +7,7 @@ import os
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from dash import Dash, Input, Output, dcc, html
+from dash import ALL, Dash, Input, Output, ctx, dcc, html, no_update
 from flask import request
 import plotly.graph_objects as go
 
@@ -88,7 +88,7 @@ dash_app.layout = html.Div([
     html.Section([
         html.H2("How to use this dashboard"),
         html.Ol([
-            html.Li("Start with Priority Index: choose a period, adjust the weights, and click a colored state to inspect its profile."),
+            html.Li("Start with Priority Index: choose a period, adjust the weights, and click a colored state on the map or a state in the ranking to inspect its profile."),
             html.Li("Open Annual change to inspect the years actually observed for a state and indicator."),
             html.Li("Use Population comparisons to compare published estimates and confidence intervals for groups within a state and year."),
         ]),
@@ -116,13 +116,14 @@ dash_app.layout = html.Div([
             ], className="weight-grid"),
             html.Div(id="index-context", className="result-context"),
             html.Div(id="index-sensitivity", className="result-context sensitivity-context"),
-            note("Click a colored state on the map to inspect its four indicators and current rank."),
+            note("Click a colored state on the map, or a state name in the ranking, to inspect its profile."),
             html.Div([
                 dcc.Graph(id="index-map", className="chart-panel"),
-                dcc.Graph(id="index-ranking", className="chart-panel"),
+                html.Div(id="index-ranking", className="ranking-panel chart-panel"),
             ], className="index-charts"),
+            dcc.Store(id="selected-state"),
             html.Div(id="state-detail", className="state-detail", children=
-                     "Select a state on the map to view its profile."),
+                     "Select a state on the map or in the ranking to view its profile."),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -173,20 +174,20 @@ dash_app.layout = html.Div([
     ], className="app-shell")
 
 
-@dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "figure"),
+@dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "children"),
                    Output("index-context", "children"), Output("index-sensitivity", "children"),
                    Input("index-period", "value"), Input("weight-scd", "value"),
                    Input("weight-function", "value"), Input("weight-assistance", "value"),
                    Input("weight-discussion", "value"))
 def update_index(period, scd, function, assistance, discussion):
     if sum([scd, function, assistance, discussion]) == 0:
-        return go.Figure(), go.Figure(), "Set at least one weight above zero.", ""
+        return go.Figure(), [], "Set at least one weight above zero.", ""
     try:
         result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
                          w_function=function, w_assistance=assistance,
                          w_discussion=discussion)
     except Exception as error:
-        return go.Figure(), go.Figure(), f"API request failed: {error}", ""
+        return go.Figure(), [], f"API request failed: {error}", ""
     rows = result["data"]
     mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
         z=[r["score"] for r in rows], locationmode="USA-states",
@@ -196,14 +197,23 @@ def update_index(period, scd, function, assistance, discussion):
     mapping.update_geos(scope="usa", fitbounds="locations")
     chart_layout(mapping, title="State priority index", margin=dict(l=0, r=0, t=50, b=0),
                  height=440)
-    top = rows[:15][::-1]
-    ranking = go.Figure(go.Bar(x=[r["score"] for r in top],
-                               y=[r["state_name"] for r in top], orientation="h",
-                               marker_color="#286b8d"))
-    chart_layout(ranking, title="Top 15 available states",
-                 xaxis_title="Weighted percentile score (0–100)",
-                 xaxis_range=[0, 100], height=440,
-                 margin=dict(l=120, r=20, t=50, b=50))
+    ranking = [
+        html.H3("Top 15 available states"),
+        html.Div([
+            html.Button([
+                html.Span(str(row["rank"]), className="rank-number"),
+                html.Span(row["state_name"], className="rank-state"),
+                html.Span(html.Span(className="rank-fill",
+                                    style={"width": f"{row['score']:.1f}%"}),
+                          className="rank-track"),
+                html.Span(f"{row['score']:.1f}", className="rank-score"),
+            ], id={"type": "ranking-state", "state": row["state"]},
+               className="rank-row", title=f"View {row['state_name']} profile")
+            for row in rows[:15]
+        ], className="ranking-rows"),
+        html.P("Weighted percentile score (0–100) · click a state for details",
+               className="ranking-caption"),
+    ]
     meta = result["metadata"]
     context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
                f"for {period}. Gray states have no score. {meta['interpretation']}")
@@ -217,14 +227,28 @@ def update_index(period, scd, function, assistance, discussion):
     return mapping, ranking, context, stability
 
 
+@dash_app.callback(Output("selected-state", "data"),
+                   Input("index-map", "clickData"),
+                   Input({"type": "ranking-state", "state": ALL}, "n_clicks"),
+                   prevent_initial_call=True)
+def select_state(map_click, ranking_clicks):
+    trigger = ctx.triggered_id
+    if trigger == "index-map" and map_click and map_click.get("points"):
+        state = map_click["points"][0].get("location")
+        return state if state in STATES else no_update
+    if isinstance(trigger, dict) and trigger.get("type") == "ranking-state":
+        state = trigger.get("state")
+        return state if state in STATES and any(ranking_clicks or []) else no_update
+    return no_update
+
+
 @dash_app.callback(Output("state-detail", "children"),
-                   Input("index-map", "clickData"), Input("index-period", "value"),
+                   Input("selected-state", "data"), Input("index-period", "value"),
                    Input("weight-scd", "value"), Input("weight-function", "value"),
                    Input("weight-assistance", "value"), Input("weight-discussion", "value"))
-def update_state_detail(click_data, period, scd, function, assistance, discussion):
-    if not click_data or not click_data.get("points"):
-        return "Select a state on the map to view its profile."
-    state = click_data["points"][0].get("location")
+def update_state_detail(state, period, scd, function, assistance, discussion):
+    if not state:
+        return "Select a state on the map or in the ranking to view its profile."
     if state not in STATES:
         return "Select a colored state with an available score."
     if sum([scd, function, assistance, discussion]) == 0:
