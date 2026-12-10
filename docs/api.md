@@ -74,6 +74,14 @@ Three or more observations yield an exploratory OLS slope; two yield only
 change; fewer yield `insufficient_data`. Pooled estimates are excluded and
 missing years are not interpolated.
 
+### `GET /api/analysis/trend-multi`
+
+Request multiple annual trends from one cleaned-data snapshot. Pass `states` as a comma-separated list of abbreviations (including DC or US), or use `all` for all 52 locations. The indicator and year bounds follow the single-location trend endpoint. Invalid codes return HTTP 400 with all offending codes in the error message.
+
+Example: `/api/analysis/trend-multi?states=CT,TX,US&indicator=scd_prevalence&start_year=2015&end_year=2022`.
+
+The response includes the normalized selection in `parameters.states`, a single-location trend result per code in `data`, and `metadata.locations_requested`. Each US observation includes `states_reporting`, the number of states and DC with an analysis-ready overall estimate for that year and indicator.
+
 ### `GET /api/analysis/demographic-gap`
 
 Required `state`, `year`, `indicator`, and `group_by`. `group_by` is `age`,

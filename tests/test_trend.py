@@ -1,6 +1,6 @@
 import unittest
 
-from analysis import load_long, trend_analysis
+from analysis import load_long, trend_analysis, trend_many
 
 
 class TrendTests(unittest.TestCase):
@@ -47,6 +47,16 @@ class TrendTests(unittest.TestCase):
                       and r["indicator"] == "scd_prevalence" and r["is_overall_stratum"] == "True"
                       and r["analysis_ready"] == "True"}
             self.assertEqual(point["states_reporting"], len(states))
+
+    def test_batch_all_locations(self):
+        result = trend_many(load_long(), "all", "scd_prevalence")
+        self.assertEqual(len(result["data"]), 52)
+        self.assertIn("DC", result["data"])
+        self.assertIn("US", result["data"])
+
+    def test_batch_reports_all_invalid_codes(self):
+        with self.assertRaisesRegex(ValueError, "XX, ZZ"):
+            trend_many([], "CT,XX,ZZ", "scd_prevalence")
 
     def test_unknown_state(self):
         with self.assertRaises(ValueError):

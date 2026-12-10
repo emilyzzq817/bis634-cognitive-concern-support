@@ -10,6 +10,13 @@ from itertools import combinations
 
 WIDE_PATH = Path(__file__).resolve().parent / "data/processed/state_overall_wide.csv"
 LONG_PATH = Path(__file__).resolve().parent / "data/processed/cognitive_decline_clean_long.csv"
+STATES = [
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
+    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+]
+
 COMPONENTS = {
     "scd": "scd_prevalence_pct",
     "function": "functional_difficulty_pct",
@@ -187,6 +194,22 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
                      "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
                      "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
     }
+
+
+def trend_many(rows, states, indicator, start_year=2015, end_year=2022):
+    """Return individual trend results from a shared cleaned snapshot."""
+    if isinstance(states, str):
+        states = states.split(",")
+    codes = list(dict.fromkeys(code.strip().upper() for code in states))
+    if codes == ["ALL"]:
+        codes = [*STATES, "US"]
+    invalid = [code or "(empty)" for code in codes if code not in STATES and code != "US"]
+    if not codes or invalid:
+        raise ValueError("Invalid state codes: " + ", ".join(invalid or ["(empty)"]))
+    results = {code: trend_analysis(rows, code, indicator, start_year, end_year) for code in codes}
+    return {"parameters": {"states": codes, "indicator": indicator,
+                           "start_year": start_year, "end_year": end_year},
+            "data": results, "metadata": {"locations_requested": len(codes)}}
 
 
 def demographic_gap(rows: list[dict[str, str]], state: str, year: int,

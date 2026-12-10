@@ -7,10 +7,11 @@ import os
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 from flask import request
 import plotly.graph_objects as go
 
+from analysis import STATES
 from app import app as server
 
 
@@ -35,12 +36,6 @@ INDICATOR_OPTIONS = [
     {"label": "Talked to a professional", "value": "talked_to_professional"},
 ]
 YEARS = [{"label": str(year), "value": year} for year in range(2015, 2023)]
-STATES = [
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
-    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
-    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
-    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
-]
 STATE_OPTIONS = [{"label": state, "value": state} for state in STATES]
 CARD = {"padding": "1.2rem", "background": "white", "borderRadius": "12px",
         "boxShadow": "0 2px 12px #dfe6eb", "marginBottom": "1rem"}
@@ -81,19 +76,35 @@ dash_app.layout = html.Div([
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
             html.Div([
-                selector("States (up to five)", dcc.Dropdown(id="trend-state", options=STATE_OPTIONS,
-                                               value=["CT"], multi=True)),
-                selector("Indicator", dcc.Dropdown(id="trend-indicator",
-                    options=INDICATOR_OPTIONS, value="scd_prevalence", clearable=False)),
-                selector("First year", dcc.Dropdown(id="trend-start", options=YEARS,
-                                                     value=2015, clearable=False)),
-                selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
-                                                    value=2022, clearable=False)),
-            ], className="controls"),
-            dcc.Checklist(id="trend-national", options=[{"label": "Show national (US) line", "value": "US"}],
-                          value=["US"]),
-            html.Div(id="trend-context"), dcc.Graph(id="trend-chart"),
-            note("Lines connect observed years only; years without published estimates are skipped, not interpolated. The US line reflects only the states that fielded the module each year, so year-to-year changes may reflect changes in which states participated."),
+                html.Aside([
+                    html.Button("Select all", id="trend-select"),
+                    html.Button("Clear all", id="trend-clear"),
+                    dcc.Checklist(id="trend-national", options=[{"label": "Show national (US) line", "value": "US"}],
+                                  value=["US"]),
+                    dcc.Checklist(id="trend-state", options=STATE_OPTIONS, value=STATES,
+                                  labelStyle={"display": "block"}),
+                ], style={"flex": "0 1 220px", "maxHeight": "70vh", "overflowY": "auto"}),
+                html.Div([
+                    html.Div([
+                        selector("Indicator", dcc.Dropdown(id="trend-indicator",
+                            options=INDICATOR_OPTIONS, value="scd_prevalence", clearable=False)),
+                        selector("First year", dcc.Dropdown(id="trend-start", options=YEARS,
+                                                             value=2015, clearable=False)),
+                        selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
+                                                            value=2022, clearable=False)),
+                    ], className="controls"),
+                    html.Div(id="trend-context"), dcc.Graph(id="trend-chart"),
+                    note("Lines connect observed years only; years without published estimates are skipped, not interpolated. The US line reflects only the states that fielded the module each year, so year-to-year changes may reflect changes in which states participated."),
+                    html.H3("Trend summary"),
+                    dcc.Store(id="trend-rows"),
+                    dash_table.DataTable(id="trend-summary", columns=[
+                        {"name": label, "id": key} for key, label in [
+                            ("state", "Location"), ("years", "Observed years"),
+                            ("change", "First-to-last change (pp)"), ("slope", "Slope (pp/year)")]],
+                        sort_action="custom", sort_by=[], page_action="none",
+                        style_table={"overflowX": "auto"}),
+                ], style={"flex": "1 1 420px", "minWidth": 0}),
+            ], style={"display": "flex", "gap": "1rem", "flexWrap": "wrap"}),
         ], style=CARD)]),
         dcc.Tab(label="Population comparisons", children=[html.Div([
             html.H2("Which groups differ within a state and year?"),
@@ -162,35 +173,53 @@ def update_index(period, scd, function, assistance, discussion):
     return mapping, ranking, context
 
 
+@dash_app.callback(Output("trend-state", "value"), Input("trend-select", "n_clicks"),
+                   Input("trend-clear", "n_clicks"), prevent_initial_call=True)
+def select_trend_states(_select, _clear):
+    return STATES if ctx.triggered_id == "trend-select" else []
+
+
+@dash_app.callback(Output("trend-summary", "data"), Input("trend-rows", "data"),
+                   Input("trend-summary", "sort_by"))
+def sort_trend_summary(rows, sort_by):
+    rows = rows or []
+    national = [row for row in rows if row["state"] == "US"]
+    states = [row for row in rows if row["state"] != "US"]
+    if sort_by:
+        key = sort_by[0]["column_id"]
+        valid = [row for row in states if row[key] is not None]
+        missing = [row for row in states if row[key] is None]
+        states = sorted(valid, key=lambda row: row[key], reverse=sort_by[0]["direction"] == "desc") + missing
+    return national + states
+
+
 @dash_app.callback(Output("trend-chart", "figure"), Output("trend-context", "children"),
+                   Output("trend-rows", "data"),
                    Input("trend-state", "value"), Input("trend-indicator", "value"),
                    Input("trend-start", "value"), Input("trend-end", "value"),
                    Input("trend-national", "value"))
 def update_trend(states, indicator, start, end, national):
     fig = go.Figure()
     if start > end:
-        return fig, "First year must be no later than last year."
+        return fig, "First year must be no later than last year.", []
     states = states or []
-    selected = states[:5]
-    messages = []
-    if len(states) > 5:
-        messages.append("Showing the first five selected states.")
-    if national:
-        selected = selected + ["US"]
+    selected = states + (["US"] if national else [])
     if not selected:
-        messages.append("Select a state or enable the US line.")
-    colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00"]
+        return fig, "Select at least one state or the national line.", []
+    try:
+        batch = api_get("/api/analysis/trend-multi", states=",".join(selected),
+                        indicator=indicator, start_year=start, end_year=end)
+    except Exception as error:
+        return fig, f"API request failed: {error}", []
+    crowded = len(states) > 8
+    colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#332288", "#882255"]
+    summary = []
     for index, state in enumerate(selected):
-        try:
-            result = api_get("/api/analysis/trend", state=state, indicator=indicator,
-                             start_year=start, end_year=end)
-        except Exception as error:
-            messages.append(f"{state}: API request failed: {error}")
-            continue
+        result = batch["data"][state]
+        analysis = result["analysis"]
+        summary.append({"state": state, "years": result["metadata"]["observations_used"],
+                        "change": analysis["first_to_last_change_pp"], "slope": analysis["slope_pp_per_year"]})
         points = result["data"]
-        if not points:
-            messages.append(f"{state}: no published estimates in the selected years.")
-            continue
         is_us = state == "US"
         name = result["metadata"]["location_name"]
         details = [[p["ci_low"], p["ci_high"], p.get("states_reporting")] for p in points]
@@ -200,16 +229,13 @@ def update_trend(states, indicator, start, end, national):
         fig.add_trace(go.Scatter(
             x=[p["year"] for p in points], y=[p["estimate_pct"] for p in points],
             customdata=details, name=state, mode="lines+markers", connectgaps=True,
-            line=dict(color="#666666" if is_us else colors[index], dash="dash" if is_us else "solid"),
+            opacity=0.3 if crowded and not is_us else 1,
+            line=dict(color="#202833" if is_us else ("#777777" if crowded else colors[index]),
+                      width=4 if is_us else (1 if crowded else 2), dash="dash" if is_us else "solid"),
             hovertemplate=hover + "<extra></extra>"))
-        analysis = result["analysis"]
-        if analysis["slope_pp_per_year"] is not None:
-            messages.append(f"{state}: exploratory slope {analysis['slope_pp_per_year']:+g} percentage points/year.")
-        elif analysis["first_to_last_change_pp"] is not None:
-            messages.append(f"{state}: first-to-last change {analysis['first_to_last_change_pp']:+g} percentage points.")
     fig.update_layout(title="Published annual estimates", xaxis=dict(title="Survey year", dtick=1),
-                      yaxis_title="Estimate (%)")
-    return fig, " ".join(messages)
+                      showlegend=not crowded, yaxis_title="Estimate (%)")
+    return fig, "", summary
 
 
 @dash_app.callback(Output("demo-chart", "figure"), Output("demo-context", "children"),
