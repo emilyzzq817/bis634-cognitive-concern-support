@@ -11,7 +11,7 @@ from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 from flask import request
 import plotly.graph_objects as go
 
-from analysis import ANNUAL_PERIODS, STATES
+from analysis import STATES
 from app import app as server
 
 
@@ -35,16 +35,33 @@ INDICATOR_OPTIONS = [
     {"label": "Needs assistance", "value": "needs_assistance"},
     {"label": "Talked to a professional", "value": "talked_to_professional"},
 ]
+WEIGHT_COMPONENTS = [
+    ("scd", "SCD prevalence", "Q30",
+     "Adults reporting memory loss that is happening more often or getting worse during the past 12 months.",
+     "Denominator: adults in the selected age group."),
+    ("function", "Functional difficulty", "Q31",
+     "Cognitive concerns that interfere with social activities or household chores.",
+     "Denominator: adults reporting SCD."),
+    ("assistance", "Assistance need", "Q41",
+     "Need for help with day-to-day activities because of memory changes.",
+     "Denominator: adults reporting SCD."),
+    ("discussion", "Discussion gap", "Q42",
+     "Adults who have not discussed their cognitive concerns with a health-care professional (100% minus the published discussion percentage).",
+     "Denominator: adults reporting SCD."),
+]
 YEARS = [{"label": str(year), "value": year} for year in range(2015, 2023)]
 STATE_OPTIONS = [{"label": state, "value": state} for state in STATES]
-INDEX_COMPONENTS = {
-    "scd": "SCD prevalence",
-    "function": "Functional difficulty",
-    "assistance": "Needs assistance",
-    "discussion": "Discussion gap (100 − talked to professional)",
-}
-CARD = {"padding": "1.2rem", "background": "white", "borderRadius": "12px",
-        "boxShadow": "0 2px 12px #dfe6eb", "marginBottom": "1rem"}
+CARD = {"padding": "1.5rem", "background": "white", "borderRadius": "18px",
+        "boxShadow": "0 14px 38px rgba(24, 52, 69, 0.07)", "marginBottom": "1rem"}
+CHART_STYLE = {"font": {"family": "Arial, sans-serif", "color": "#183449"},
+               "paper_bgcolor": "#ffffff", "plot_bgcolor": "#ffffff"}
+
+
+def chart_layout(fig, **kwargs):
+    fig.update_layout(**CHART_STYLE, **kwargs)
+    fig.update_xaxes(showgrid=True, gridcolor="#edf2f4", zeroline=False)
+    fig.update_yaxes(showgrid=True, gridcolor="#edf2f4", zeroline=False)
+    return fig
 
 
 def selector(label, control):
@@ -58,36 +75,49 @@ def note(text):
 
 dash_app.layout = html.Div([
     html.Header([
+        html.Div("BIS 634  /  PUBLIC HEALTH INFORMATICS", className="eyebrow"),
         html.H1("From Cognitive Concern to Support", style={"marginBottom": "0.2rem"}),
-        note("State-level CDC survey indicators for public-health planning. Not a clinical screening or prediction tool."),
-    ], style={"marginBottom": "1.4rem"}),
+        html.P("Explore where reported cognitive concerns, daily difficulty, assistance needs, and healthcare discussion differ across U.S. states.", className="hero-subtitle"),
+        html.Div("State-level survey evidence · 2015–2022 · CDC Healthy Aging Data", className="hero-meta"),
+    ], className="hero"),
+    html.Section([
+        html.H2("How to use this dashboard"),
+        html.Ol([
+            html.Li("Start with Priority Index: choose a period, adjust the weights, and click a colored state to inspect its profile."),
+            html.Li("Open Annual change to compare states with the US estimate. Use Clear all to focus on a few states."),
+            html.Li("Use Population comparisons to compare published estimates and confidence intervals for groups within a state and year."),
+        ]),
+        html.P("Read Data & limitations before interpreting the results. These state-level survey estimates support public-health planning; they do not identify individuals or predict Alzheimer’s disease."),
+    ], className="user-guide"),
     dcc.Tabs([
         dcc.Tab(label="Priority Index", children=[html.Div([
             html.H2("Where might further investigation be useful?"),
             note("The index combines within-period percentile ranks. The four percentages have different denominators."),
+            html.Div(selector("Survey period", dcc.Dropdown(
+                id="index-period", options=[{"label": "2019–2022 pooled", "value": "2019-2022"}] +
+                [{"label": str(y), "value": str(y)} for y in range(2015, 2023)],
+                value="2019-2022", clearable=False)), className="period-control"),
+            note("Set a weight to 0 to exclude that component; higher weights give it more influence. "
+                 "The index combines percentile ranks within the selected period, not the raw percentages."),
             html.Div([
-                selector("Survey period", dcc.Dropdown(
-                    id="index-period", options=list(ANNUAL_PERIODS),
-                    value="2019", clearable=False)),
-                selector("Map and ranking", dcc.RadioItems(
-                    id="index-view", value="composite",
-                    options=[{"label": "Priority Index", "value": "composite"}] +
-                            [{"label": label, "value": key} for key, label in INDEX_COMPONENTS.items()])),
-            ], className="controls"),
+                html.Div([
+                    html.Div([html.Strong(f"{label} weight"), html.Span(qid, className="weight-code")]),
+                    html.P(description),
+                    html.Small(denominator),
+                    dcc.Slider(0, 3, 0.5, value=1, id=f"weight-{name}",
+                               marks={0: "0", 1: "1", 2: "2", 3: "3"}),
+                ], className="weight-card")
+                for name, label, qid, description, denominator in WEIGHT_COMPONENTS
+            ], className="weight-grid"),
+            html.Div(id="index-context", className="result-context"),
+            html.Div(id="index-sensitivity", className="result-context sensitivity-context"),
+            note("Click a colored state on the map to inspect its four indicators and current rank."),
             html.Div([
-                selector(f"{label} weight", dcc.Slider(0, 3, 0.5, value=1,
-                   id=f"weight-{name}", marks={0: "0", 1: "1", 2: "2", 3: "3"}))
-                  for name, label in [("scd", "SCD"), ("function", "Function"),
-                                      ("assistance", "Assistance need"), ("discussion", "Discussion gap")]
-            ], id="index-weights", className="controls"),
-            html.Div(id="index-context"),
-            dcc.Graph(id="index-map"),
-            note("Gray states have no complete CDC estimates for the selected year."),
-            dcc.Graph(id="index-ranking"),
-            note("Q30 (SCD prevalence) uses all respondents in the age group. The other three "
-                 "percentages use respondents who reported SCD."),
-            note("Each row shows why a state's composite score is high or low."),
-            dcc.Graph(id="index-decomposition"),
+                dcc.Graph(id="index-map", className="chart-panel"),
+                dcc.Graph(id="index-ranking", className="chart-panel"),
+            ], className="index-charts"),
+            html.Div(id="state-detail", className="state-detail", children=
+                     "Select a state on the map to view its profile."),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -99,7 +129,7 @@ dash_app.layout = html.Div([
                                   value=["US"]),
                     dcc.Checklist(id="trend-state", options=STATE_OPTIONS, value=STATES,
                                   labelStyle={"display": "block"}),
-                ], style={"flex": "0 1 220px", "maxHeight": "70vh", "overflowY": "auto"}),
+                ], className="trend-sidebar"),
                 html.Div([
                     html.Div([
                         selector("Indicator", dcc.Dropdown(id="trend-indicator",
@@ -109,7 +139,7 @@ dash_app.layout = html.Div([
                         selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
                                                             value=2022, clearable=False)),
                     ], className="controls"),
-                    html.Div(id="trend-context"), dcc.Graph(id="trend-chart"),
+                    html.Div(id="trend-context", className="result-context"), dcc.Graph(id="trend-chart", className="chart-panel"),
                     note("Lines connect observed years only; years without published estimates are skipped, not interpolated. The US line reflects only the states that fielded the module each year, so year-to-year changes may reflect changes in which states participated."),
                     html.H3("Trend summary"),
                     dcc.Store(id="trend-rows"),
@@ -118,7 +148,9 @@ dash_app.layout = html.Div([
                             ("state", "Location"), ("years", "Observed years"),
                             ("change", "First-to-last change (pp)"), ("slope", "Slope (pp/year)")]],
                         sort_action="custom", sort_by=[], page_action="none",
-                        style_table={"overflowX": "auto"}),
+                        style_table={"overflowX": "auto"},
+                        style_header={"backgroundColor": "#eaf4f4", "fontWeight": "bold"},
+                        style_cell={"fontFamily": "Arial, sans-serif", "color": "#183449", "padding": "8px"}),
                 ], style={"flex": "1 1 420px", "minWidth": 0}),
             ], style={"display": "flex", "gap": "1rem", "flexWrap": "wrap"}),
         ], style=CARD)]),
@@ -137,7 +169,8 @@ dash_app.layout = html.Div([
                              {"label": "Race/ethnicity", "value": "race_ethnicity"}],
                     value="sex", clearable=False)),
             ], className="controls"),
-            html.Div(id="demo-context"), dcc.Graph(id="demo-chart"),
+            html.Div(id="demo-context", className="result-context"),
+            dcc.Graph(id="demo-chart", className="chart-panel"),
             note("Compare published estimates and their confidence intervals. A percentage-point difference alone does not establish statistical significance."),
         ], style=CARD)]),
         dcc.Tab(label="Data & limitations", children=[html.Div([
@@ -151,84 +184,98 @@ dash_app.layout = html.Div([
             html.A("View API schema", href="/api/schema", target="_blank"),
         ], style=CARD)]),
     ]),
-], style={"maxWidth": "1200px", "margin": "auto", "padding": "2rem",
-          "fontFamily": "Arial, sans-serif", "color": "#153044"})
-
-
-@dash_app.callback(Output("index-weights", "style"),
-                   Input("index-view", "value"))
-def index_weight_visibility(view):
-    return {} if view == "composite" else {"display": "none"}
+    ], className="app-shell")
 
 
 @dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "figure"),
-                   Output("index-decomposition", "figure"), Output("index-context", "children"),
-                   Input("index-period", "value"), Input("index-view", "value"),
-                   Input("weight-scd", "value"), Input("weight-function", "value"),
-                   Input("weight-assistance", "value"), Input("weight-discussion", "value"))
-def update_index(period, view, scd, function, assistance, discussion):
-    composite = view == "composite"
-    if not any((scd, function, assistance, discussion)):
-        if composite:
-            return go.Figure(), go.Figure(), go.Figure(), "Set at least one weight above zero."
-        # No composite ordering exists at zero total weight. Request the default ordering.
-        scd = function = assistance = discussion = 1
-        order_note = " Heatmap rows use equal weights because all sliders are zero."
-    else:
-        order_note = ""
+                   Output("index-context", "children"), Output("index-sensitivity", "children"),
+                   Input("index-period", "value"), Input("weight-scd", "value"),
+                   Input("weight-function", "value"), Input("weight-assistance", "value"),
+                   Input("weight-discussion", "value"))
+def update_index(period, scd, function, assistance, discussion):
+    if sum([scd, function, assistance, discussion]) == 0:
+        return go.Figure(), go.Figure(), "Set at least one weight above zero.", ""
     try:
         result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
-                         w_function=function, w_assistance=assistance, w_discussion=discussion)
+                         w_function=function, w_assistance=assistance,
+                         w_discussion=discussion)
     except Exception as error:
-        return go.Figure(), go.Figure(), go.Figure(), f"API request failed: {error}"
+        return go.Figure(), go.Figure(), f"API request failed: {error}", ""
+    rows = result["data"]
+    mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
+        z=[r["score"] for r in rows], locationmode="USA-states",
+        text=[r["state_name"] for r in rows], colorscale="Tealgrn",
+        zmin=0, zmax=100, hovertemplate="%{text}<br>Index: %{z:.1f}<extra></extra>",
+        colorbar_title="Index"))
+    mapping.update_geos(scope="usa", fitbounds="locations")
+    chart_layout(mapping, title="State priority index", margin=dict(l=0, r=0, t=50, b=0),
+                 height=440)
+    top = rows[:15][::-1]
+    ranking = go.Figure(go.Bar(x=[r["score"] for r in top],
+                               y=[r["state_name"] for r in top], orientation="h",
+                               marker_color="#286b8d"))
+    chart_layout(ranking, title="Top 15 available states",
+                 xaxis_title="Weighted percentile score (0–100)",
+                 xaxis_range=[0, 100], height=440,
+                 margin=dict(l=120, r=20, t=50, b=50))
+    meta = result["metadata"]
+    context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
+               f"for {period}. Gray states have no score. {meta['interpretation']}")
+    sensitivity = meta["weight_sensitivity"]
+    stability = (f"Weight sensitivity: {sensitivity['top_n_overlap']} of the top "
+                 f"{sensitivity['top_n']} states also appear in the equal-weight top "
+                 f"{sensitivity['top_n']} for this period.")
+    if sensitivity["entered_top_n"]:
+        stability += (f" Entered: {', '.join(sensitivity['entered_top_n'])}. "
+                      f"Left: {', '.join(sensitivity['left_top_n'])}.")
+    return mapping, ranking, context, stability
 
-    rows = sorted(result["data"], key=lambda row: row["rank"])
-    if composite:
-        title = "Composite Priority Index"
-        axis = "Weighted percentile score (0–100)"
-        display_rows = rows
-        values = [row["score"] for row in rows]
-        percentiles = [None] * len(rows)
-        hover = "Index: %{value:.2f}"
-    else:
-        population = "respondents in the age group" if view == "scd" else "adults with SCD"
-        title = f"{INDEX_COMPONENTS[view]} among {population} (%)"
-        axis = f"{INDEX_COMPONENTS[view]} (%)"
-        display_rows = sorted(rows, key=lambda row: (-row["component_percentages"][view], row["state"]))
-        values = [row["component_percentages"][view] for row in display_rows]
-        percentiles = [row["component_percentiles"][view] for row in display_rows]
-        hover = "Estimate: %{value:.1f}%<br>Percentile: %{customdata:.1f}"
 
-    names = [row["state_name"] for row in display_rows]
-    mapping = go.Figure(go.Choropleth(
-        locations=[row["state"] for row in display_rows], locationmode="USA-states",
-        z=values, text=names, customdata=percentiles, colorscale="YlOrRd",
-        colorbar_title="Index" if composite else axis,
-        hovertemplate="%{text}<br>" + hover.replace("%{value", "%{z") + "<extra></extra>"))
-    mapping.update_geos(scope="usa", showland=True, landcolor="#cccccc",
-                        showsubunits=True, subunitcolor="white")
-    mapping.update_layout(title=title, margin=dict(l=0, r=0, t=45, b=0))
-    ranking = go.Figure(go.Bar(
-        x=values[:15][::-1], y=names[:15][::-1], customdata=percentiles[:15][::-1],
-        orientation="h", marker_color="#286b8d",
-        hovertemplate="%{y}<br>" + hover.replace("%{value", "%{x") + "<extra></extra>"))
-    ranking.update_layout(title=f"Top {min(15, len(rows))} · {title}", xaxis_title=axis,
-                          margin=dict(l=130, r=30, t=50, b=50))
-
-    columns = ["SCD", "Function", "Assistance", "Discussion gap"]
-    decomposition = go.Figure(go.Heatmap(
-        x=columns, y=[row["state_name"] for row in rows],
-        z=[[row["component_percentiles"][key] for key in INDEX_COMPONENTS] for row in rows],
-        customdata=[[row["component_percentages"][key] for key in INDEX_COMPONENTS] for row in rows],
-        zmin=0, zmax=100, colorscale="Cividis", reversescale=True, colorbar_title="Percentile",
-        hovertemplate="%{y} · %{x}<br>Percentile: %{z:.1f}<br>Estimate: %{customdata:.1f}%<extra></extra>"))
-    decomposition.update_yaxes(autorange="reversed", tickmode="linear", dtick=1, automargin=True)
-    decomposition.update_layout(title="Component percentiles by composite rank",
-                                height=160 + 25 * len(rows))
-    context = (f"{len(rows)} of {len(STATES)} states and DC combined have complete profiles. "
-               "Gray = no complete profile for this period, not 'no problem'. "
-               + result["metadata"]["interpretation"] + order_note)
-    return mapping, ranking, decomposition, context
+@dash_app.callback(Output("state-detail", "children"),
+                   Input("index-map", "clickData"), Input("index-period", "value"),
+                   Input("weight-scd", "value"), Input("weight-function", "value"),
+                   Input("weight-assistance", "value"), Input("weight-discussion", "value"))
+def update_state_detail(click_data, period, scd, function, assistance, discussion):
+    if not click_data or not click_data.get("points"):
+        return "Select a state on the map to view its profile."
+    state = click_data["points"][0].get("location")
+    if state not in STATES:
+        return "Select a colored state with an available score."
+    if sum([scd, function, assistance, discussion]) == 0:
+        return "Set at least one weight above zero to view the state profile."
+    try:
+        result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
+                         w_function=function, w_assistance=assistance,
+                         w_discussion=discussion)
+    except Exception as error:
+        return f"State profile request failed: {error}"
+    row = next((item for item in result["data"] if item["state"] == state), None)
+    if row is None:
+        return f"{state} has no complete four-indicator profile for {period}."
+    metrics = [
+        html.Div([
+            html.Div([html.Strong(label), html.Span(qid, className="weight-code")]),
+            html.Div(f"{row['component_percentages'][name]:.1f}%", className="metric-value"),
+            html.Small(f"Percentile rank: {row['component_percentiles'][name]:.1f} / 100 among scored states"),
+            html.Small(denominator),
+        ], className="metric-card")
+        for name, label, qid, _description, denominator in WEIGHT_COMPONENTS
+    ]
+    return html.Div([
+        html.Div([
+            html.Div([
+                html.H3(f"{row['state_name']} profile"),
+                html.P(f"{period} · State-level CDC survey estimates"),
+            ]),
+            html.Div([html.Strong(f"#{row['rank']}"),
+                      html.Span(f" of {len(result['data'])} scored · index {row['score']:.1f}/100")],
+                     className="state-rank"),
+        ], className="state-detail-header"),
+        html.Div(metrics, className="metric-grid"),
+        html.P("Percentiles compare each component with other scored states in this period. "
+               "The four raw percentages have different denominators and are not added directly.",
+               className="state-detail-footnote"),
+    ])
 
 
 @dash_app.callback(Output("trend-state", "value"), Input("trend-select", "n_clicks"),
@@ -287,12 +334,16 @@ def update_trend(states, indicator, start, end, national):
         fig.add_trace(go.Scatter(
             x=[p["year"] for p in points], y=[p["estimate_pct"] for p in points],
             customdata=details, name=state, mode="lines+markers", connectgaps=True,
+            error_y=dict(type="data", symmetric=False,
+                         array=[p["ci_high"] - p["estimate_pct"] for p in points],
+                         arrayminus=[p["estimate_pct"] - p["ci_low"] for p in points],
+                         visible=not crowded),
             opacity=0.3 if crowded and not is_us else 1,
             line=dict(color="#202833" if is_us else ("#777777" if crowded else colors[index]),
                       width=4 if is_us else (1 if crowded else 2), dash="dash" if is_us else "solid"),
             hovertemplate=hover + "<extra></extra>"))
-    fig.update_layout(title="Published annual estimates", xaxis=dict(title="Survey year", dtick=1),
-                      showlegend=not crowded, yaxis_title="Estimate (%)")
+    chart_layout(fig, height=430, title="Published annual estimates", xaxis=dict(title="Survey year", dtick=1),
+                      showlegend=not crowded, yaxis=dict(title="Estimate (%)", ticksuffix="%"))
     return fig, "", summary
 
 
@@ -306,21 +357,34 @@ def update_demographic(state, year, indicator, group_by):
     except Exception as error:
         return go.Figure(), f"API request failed: {error}"
     rows = result["data"]
-    fig = go.Figure(go.Bar(x=[r["group"] for r in rows],
-        y=[r["estimate_pct"] for r in rows], marker_color="#286b8d",
-        error_y=dict(type="data", symmetric=False,
+    fig = go.Figure(go.Scatter(x=[r["estimate_pct"] for r in rows],
+        y=[r["group"] for r in rows], mode="markers",
+        marker=dict(size=12, color="#087e83"),
+        error_x=dict(type="data", symmetric=False,
                      array=[r["ci_high"] - r["estimate_pct"] for r in rows],
                      arrayminus=[r["estimate_pct"] - r["ci_low"] for r in rows])))
-    fig.update_layout(title="Available subgroup estimates with confidence intervals",
-                      yaxis=dict(title="Percentage", range=[0, 100]))
+    if not rows:
+        fig.add_annotation(text="No published group estimates for this selection", x=0.5, y=0.5,
+                           xref="paper", yref="paper", showarrow=False)
+    if rows:
+        low = min(r["ci_low"] for r in rows)
+        high = max(r["ci_high"] for r in rows)
+        pad = max(3, (high - low) * 0.15)
+        x_range = [max(0, low - pad), min(100, high + pad)]
+    else:
+        x_range = [0, 100]
+    chart_layout(fig, title="Available group estimates with 95% confidence intervals",
+                 height=400, xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
+                 yaxis=dict(autorange="reversed"),
+                 margin=dict(l=175, r=40, t=60, b=60))
     meta = result["metadata"]
     omitted = ", ".join(f"{r['group']} ({r['reason']})" for r in meta["groups_excluded"])
     differences = "; ".join(
         f"{r['group_1']} minus {r['group_2']}: {r['difference_pp_group_1_minus_2']:+g} percentage points"
         for r in result["comparisons"])
     context = (f"{meta['groups_available']} of {meta['groups_expected']} groups available. "
-               f"{differences or 'Insufficient groups for comparison.'} "
-               f"Omitted: {omitted or 'none'}.")
+               f"{differences + '.' if differences else 'Insufficient groups for comparison.'} "
+               f"Omitted: {omitted or 'none'}. Differences are descriptive, not significance tests.")
     return fig, context
 
 

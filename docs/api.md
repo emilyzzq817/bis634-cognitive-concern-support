@@ -14,7 +14,7 @@ accepted filter names, and interpretation notes. No parameters.
 
 ### `GET /api/metadata/periods`
 
-Returns annual period labels and the number of complete state
+Returns annual and pooled period labels and the number of complete state
 profiles in each period. No parameters.
 
 ### `GET /api/metadata/pipeline`
@@ -43,22 +43,19 @@ or suppressed estimate is distinguishable through `estimate_status` and
 
 ### `GET /api/analysis/priority-index`
 
-Optional `period` defaults to `2019`. Only four-digit years from 2015 through 2022 are accepted. Other values return HTTP 400.
-
-The index uses single survey years only. CDC rows labeled 2019–2022 are excluded: for 38 of 48 states they are identical to that state's most recent single year, and CDC does not document how they were produced. The default year is 2019, which has complete four-indicator profiles for 32 states (second only to 2015 with 34) and is the last survey year before COVID-19 disrupted BRFSS data collection in 2020. Users can select any year from 2015 to 2022.
-
-Pooled records remain available through `/api/data/cleaned?period_type=pooled`.
-
-Optional weights `w_scd`, `w_function`,
+Optional `period` defaults to `2019-2022` (pooled). Annual years can be
+selected by their four-digit labels. Optional weights `w_scd`, `w_function`,
 `w_assistance`, and `w_discussion` default to 1. Each must be a finite
 nonnegative number, and at least one must be positive.
 
-Example: `/api/analysis/priority-index?period=2019&w_scd=2&w_function=1&w_assistance=1&w_discussion=1`
+Example: `/api/analysis/priority-index?period=2019-2022&w_scd=2&w_function=1&w_assistance=1&w_discussion=1`
 
 Response: `data` contains state code/name, `rank`, weighted `score`,
 `component_percentiles`, and `component_percentages`. `metadata` contains
-period type, included/excluded profile counts, normalization, and cautions.
-`excluded_periods` lists `["2019-2022"]`. `states_without_data` lists abbreviations of states or DC lacking a complete profile, including jurisdictions with no published profile for the selected year.
+period type, included/excluded state counts, normalization, cautions, and
+`weight_sensitivity`: overlap between the selected and equal-weight top ten,
+plus states entering and leaving the top ten. Both rankings use the same
+period and complete-profile state set.
 Each component is converted to a 0–100 percentile rank within one period
 before weighting. This is an exploratory prioritization index, not a
 validated clinical risk score.

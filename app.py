@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, redirect, request
 
-from analysis import (ANNUAL_PERIODS, PERIOD_ERROR, COMPONENTS, available_periods, demographic_gap, load_long,
+from analysis import (COMPONENTS, available_periods, demographic_gap, load_long,
                       load_profiles, priority_index, trend_analysis, trend_many)
 
 
@@ -47,6 +47,13 @@ def _typed(row: dict[str, str]) -> dict:
         else:
             result[key] = value
     return result
+
+
+def _integer_arg(name: str, default: int) -> int:
+    try:
+        return int(request.args.get(name, str(default)))
+    except ValueError as error:
+        raise ValueError(f"{name} must be an integer") from error
 
 
 def create_app(data_path: Path = DATA_PATH) -> Flask:
@@ -124,16 +131,13 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
 
     @app.get("/api/analysis/priority-index")
     def priority_index_endpoint():
-        period = request.args.get("period", "2019")
-        if period not in ANNUAL_PERIODS:
-            return jsonify({"error": PERIOD_ERROR}), 400
         allowed = {"period"} | {f"w_{name}" for name in COMPONENTS}
         unknown = set(request.args) - allowed
         if unknown:
             return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
         try:
             weights = {name: float(request.args.get(f"w_{name}", "1")) for name in COMPONENTS}
-            result = priority_index(load_profiles(), period, weights)
+            result = priority_index(load_profiles(), request.args.get("period", "2019-2022"), weights)
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify(result)
@@ -148,8 +152,8 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
             result = trend_analysis(
                 load_long(), request.args.get("state", ""),
                 request.args.get("indicator", ""),
-                int(request.args.get("start_year", "2015")),
-                int(request.args.get("end_year", "2022")),
+                _integer_arg("start_year", 2015),
+                _integer_arg("end_year", 2022),
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
@@ -165,8 +169,8 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
             result = trend_many(
                 load_long(), request.args.get("states", ""),
                 request.args.get("indicator", ""),
-                int(request.args.get("start_year", "2015")),
-                int(request.args.get("end_year", "2022")),
+                _integer_arg("start_year", 2015),
+                _integer_arg("end_year", 2022),
             )
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
@@ -181,7 +185,7 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
         try:
             result = demographic_gap(
                 load_long(), request.args.get("state", ""),
-                int(request.args.get("year", "0")),
+                _integer_arg("year", 0),
                 request.args.get("indicator", ""), request.args.get("group_by", ""),
             )
         except ValueError as error:

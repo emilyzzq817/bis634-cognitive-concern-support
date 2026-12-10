@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import math
+from functools import lru_cache
 from pathlib import Path
 from itertools import combinations
 
@@ -16,8 +17,6 @@ STATES = [
     "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
     "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 ]
-ANNUAL_PERIODS = tuple(str(year) for year in range(2015, 2023))
-PERIOD_ERROR = "period must be a single year 2015–2022"
 
 COMPONENTS = {
     "scd": "scd_prevalence_pct",
@@ -36,11 +35,13 @@ GROUPS = {
 }
 
 
+@lru_cache(maxsize=2)
 def load_profiles(path: Path = WIDE_PATH) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as source:
         return list(csv.DictReader(source))
 
 
+@lru_cache(maxsize=2)
 def load_long(path: Path = LONG_PATH) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as source:
         return list(csv.DictReader(source))
@@ -49,8 +50,6 @@ def load_long(path: Path = LONG_PATH) -> list[dict[str, str]]:
 def available_periods(profiles: list[dict[str, str]]) -> list[dict]:
     periods = {}
     for row in profiles:
-        if row["period_type"] != "annual" or row["period_label"] not in ANNUAL_PERIODS:
-            continue
         key = row["period_label"]
         item = periods.setdefault(key, {"period": key, "period_type": row["period_type"],
                                         "states_with_complete_profile": 0})
@@ -79,8 +78,8 @@ def _percentile_scores(values: list[float]) -> list[float]:
 
 def priority_index(profiles: list[dict[str, str]], period: str,
                    weights: dict[str, float]) -> dict:
-    if period not in ANNUAL_PERIODS:
-        raise ValueError(PERIOD_ERROR)
+    if not period:
+        raise ValueError("period is required")
     if set(weights) != set(COMPONENTS):
         raise ValueError("weights must define scd, function, assistance, and discussion")
     if any(not math.isfinite(weight) or weight < 0 for weight in weights.values()):
@@ -89,7 +88,7 @@ def priority_index(profiles: list[dict[str, str]], period: str,
     if total_weight <= 0:
         raise ValueError("at least one weight must be positive")
 
-    period_rows = [row for row in profiles if row["period_type"] == "annual" and row["period_label"] == period]
+    period_rows = [row for row in profiles if row["period_label"] == period]
     if not period_rows:
         raise ValueError(f"unknown period: {period}")
     complete = [row for row in period_rows if row["complete_four_indicator_profile"] == "True"
@@ -114,18 +113,32 @@ def priority_index(profiles: list[dict[str, str]], period: str,
     results.sort(key=lambda row: (-row["score"], row["state"]))
     for rank, row in enumerate(results, start=1):
         row["rank"] = rank
+    baseline = sorted(
+        ((sum(normalized[name][index] for name in COMPONENTS) / len(COMPONENTS),
+          row["locationabbr"]) for index, row in enumerate(complete)),
+        key=lambda item: (-item[0], item[1]),
+    )
+    top_count = min(10, len(results))
+    selected_top = [row["state"] for row in results[:top_count]]
+    baseline_top = [state for _score, state in baseline[:top_count]]
+    overlap = len(set(selected_top) & set(baseline_top))
     return {
         "parameters": {"period": period, "weights": weights},
         "data": results,
         "metadata": {
             "period_type": period_rows[0]["period_type"],
-            "excluded_periods": ["2019-2022"],
-            "states_without_data": sorted(set(STATES) - {row["state"] for row in results}),
             "states_in_period": len(period_rows), "states_included": len(complete),
             "states_excluded": len(period_rows) - len(complete),
             "normalization": "within-period average-tie percentile rank, 0–100",
             "interpretation": "Exploratory public-health prioritization; not a clinical risk or care-quality score.",
             "denominator_warning": "SCD prevalence and conditional SCD indicators have different denominators.",
+            "weight_sensitivity": {
+                "reference_weights": {name: 1 for name in COMPONENTS},
+                "top_n": top_count,
+                "top_n_overlap": overlap,
+                "entered_top_n": [state for state in selected_top if state not in baseline_top],
+                "left_top_n": [state for state in baseline_top if state not in selected_top],
+            },
         },
     }
 
