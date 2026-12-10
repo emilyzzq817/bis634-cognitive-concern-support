@@ -11,7 +11,7 @@ from dash import Dash, Input, Output, ctx, dash_table, dcc, html
 from flask import request
 import plotly.graph_objects as go
 
-from analysis import STATES
+from analysis import ANNUAL_PERIODS, STATES
 from app import app as server
 
 
@@ -37,6 +37,12 @@ INDICATOR_OPTIONS = [
 ]
 YEARS = [{"label": str(year), "value": year} for year in range(2015, 2023)]
 STATE_OPTIONS = [{"label": state, "value": state} for state in STATES]
+INDEX_COMPONENTS = {
+    "scd": "SCD prevalence",
+    "function": "Functional difficulty",
+    "assistance": "Needs assistance",
+    "discussion": "Discussion gap (100 − talked to professional)",
+}
 CARD = {"padding": "1.2rem", "background": "white", "borderRadius": "12px",
         "boxShadow": "0 2px 12px #dfe6eb", "marginBottom": "1rem"}
 
@@ -61,17 +67,27 @@ dash_app.layout = html.Div([
             note("The index combines within-period percentile ranks. The four percentages have different denominators."),
             html.Div([
                 selector("Survey period", dcc.Dropdown(
-                    id="index-period", options=[{"label": "2019–2022 pooled", "value": "2019-2022"}] +
-                    [{"label": str(y), "value": str(y)} for y in range(2015, 2023)],
-                    value="2019-2022", clearable=False)),
-                *[selector(f"{label} weight", dcc.Slider(0, 3, 0.5, value=1,
+                    id="index-period", options=list(ANNUAL_PERIODS),
+                    value="2019", clearable=False)),
+                selector("Map and ranking", dcc.RadioItems(
+                    id="index-view", value="composite",
+                    options=[{"label": "Priority Index", "value": "composite"}] +
+                            [{"label": label, "value": key} for key, label in INDEX_COMPONENTS.items()])),
+            ], className="controls"),
+            html.Div([
+                selector(f"{label} weight", dcc.Slider(0, 3, 0.5, value=1,
                    id=f"weight-{name}", marks={0: "0", 1: "1", 2: "2", 3: "3"}))
                   for name, label in [("scd", "SCD"), ("function", "Function"),
-                                      ("assistance", "Assistance need"), ("discussion", "Discussion gap")]],
-            ], className="controls"),
+                                      ("assistance", "Assistance need"), ("discussion", "Discussion gap")]
+            ], id="index-weights", className="controls"),
             html.Div(id="index-context"),
             dcc.Graph(id="index-map"),
+            note("Gray states have no complete CDC estimates for the selected year."),
             dcc.Graph(id="index-ranking"),
+            note("Q30 (SCD prevalence) uses all respondents in the age group. The other three "
+                 "percentages use respondents who reported SCD."),
+            note("Each row shows why a state's composite score is high or low."),
+            dcc.Graph(id="index-decomposition"),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -139,38 +155,80 @@ dash_app.layout = html.Div([
           "fontFamily": "Arial, sans-serif", "color": "#153044"})
 
 
+@dash_app.callback(Output("index-weights", "style"),
+                   Input("index-view", "value"))
+def index_weight_visibility(view):
+    return {} if view == "composite" else {"display": "none"}
+
+
 @dash_app.callback(Output("index-map", "figure"), Output("index-ranking", "figure"),
-                   Output("index-context", "children"),
-                   Input("index-period", "value"), Input("weight-scd", "value"),
-                   Input("weight-function", "value"), Input("weight-assistance", "value"),
-                   Input("weight-discussion", "value"))
-def update_index(period, scd, function, assistance, discussion):
-    if sum([scd, function, assistance, discussion]) == 0:
-        return go.Figure(), go.Figure(), "Set at least one weight above zero."
+                   Output("index-decomposition", "figure"), Output("index-context", "children"),
+                   Input("index-period", "value"), Input("index-view", "value"),
+                   Input("weight-scd", "value"), Input("weight-function", "value"),
+                   Input("weight-assistance", "value"), Input("weight-discussion", "value"))
+def update_index(period, view, scd, function, assistance, discussion):
+    composite = view == "composite"
+    if not any((scd, function, assistance, discussion)):
+        if composite:
+            return go.Figure(), go.Figure(), go.Figure(), "Set at least one weight above zero."
+        # No composite ordering exists at zero total weight. Request the default ordering.
+        scd = function = assistance = discussion = 1
+        order_note = " Heatmap rows use equal weights because all sliders are zero."
+    else:
+        order_note = ""
     try:
         result = api_get("/api/analysis/priority-index", period=period, w_scd=scd,
-                         w_function=function, w_assistance=assistance,
-                         w_discussion=discussion)
+                         w_function=function, w_assistance=assistance, w_discussion=discussion)
     except Exception as error:
-        return go.Figure(), go.Figure(), f"API request failed: {error}"
-    rows = result["data"]
-    mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
-        z=[r["score"] for r in rows], locationmode="USA-states",
-        text=[r["state_name"] for r in rows], colorscale="YlOrRd",
-        colorbar_title="Index"))
-    mapping.update_geos(scope="usa", fitbounds="locations")
-    mapping.update_layout(title="State priority index", margin=dict(l=0, r=0, t=45, b=0))
-    top = rows[:15][::-1]
-    ranking = go.Figure(go.Bar(x=[r["score"] for r in top],
-                               y=[r["state_name"] for r in top], orientation="h",
-                               marker_color="#286b8d"))
-    ranking.update_layout(title="Top 15 states among available profiles",
-                          xaxis_title="Weighted percentile score (0–100)",
+        return go.Figure(), go.Figure(), go.Figure(), f"API request failed: {error}"
+
+    rows = sorted(result["data"], key=lambda row: row["rank"])
+    if composite:
+        title = "Composite Priority Index"
+        axis = "Weighted percentile score (0–100)"
+        display_rows = rows
+        values = [row["score"] for row in rows]
+        percentiles = [None] * len(rows)
+        hover = "Index: %{value:.2f}"
+    else:
+        population = "respondents in the age group" if view == "scd" else "adults with SCD"
+        title = f"{INDEX_COMPONENTS[view]} among {population} (%)"
+        axis = f"{INDEX_COMPONENTS[view]} (%)"
+        display_rows = sorted(rows, key=lambda row: (-row["component_percentages"][view], row["state"]))
+        values = [row["component_percentages"][view] for row in display_rows]
+        percentiles = [row["component_percentiles"][view] for row in display_rows]
+        hover = "Estimate: %{value:.1f}%<br>Percentile: %{customdata:.1f}"
+
+    names = [row["state_name"] for row in display_rows]
+    mapping = go.Figure(go.Choropleth(
+        locations=[row["state"] for row in display_rows], locationmode="USA-states",
+        z=values, text=names, customdata=percentiles, colorscale="YlOrRd",
+        colorbar_title="Index" if composite else axis,
+        hovertemplate="%{text}<br>" + hover.replace("%{value", "%{z") + "<extra></extra>"))
+    mapping.update_geos(scope="usa", showland=True, landcolor="#cccccc",
+                        showsubunits=True, subunitcolor="white")
+    mapping.update_layout(title=title, margin=dict(l=0, r=0, t=45, b=0))
+    ranking = go.Figure(go.Bar(
+        x=values[:15][::-1], y=names[:15][::-1], customdata=percentiles[:15][::-1],
+        orientation="h", marker_color="#286b8d",
+        hovertemplate="%{y}<br>" + hover.replace("%{value", "%{x") + "<extra></extra>"))
+    ranking.update_layout(title=f"Top {min(15, len(rows))} · {title}", xaxis_title=axis,
                           margin=dict(l=130, r=30, t=50, b=50))
-    meta = result["metadata"]
-    context = (f"{meta['states_included']} of {meta['states_in_period']} published state profiles included. "
-               f"Gray states have no score for this period. {meta['interpretation']}")
-    return mapping, ranking, context
+
+    columns = ["SCD", "Function", "Assistance", "Discussion gap"]
+    decomposition = go.Figure(go.Heatmap(
+        x=columns, y=[row["state_name"] for row in rows],
+        z=[[row["component_percentiles"][key] for key in INDEX_COMPONENTS] for row in rows],
+        customdata=[[row["component_percentages"][key] for key in INDEX_COMPONENTS] for row in rows],
+        zmin=0, zmax=100, colorscale="Cividis", reversescale=True, colorbar_title="Percentile",
+        hovertemplate="%{y} · %{x}<br>Percentile: %{z:.1f}<br>Estimate: %{customdata:.1f}%<extra></extra>"))
+    decomposition.update_yaxes(autorange="reversed", tickmode="linear", dtick=1, automargin=True)
+    decomposition.update_layout(title="Component percentiles by composite rank",
+                                height=160 + 25 * len(rows))
+    context = (f"{len(rows)} of {len(STATES)} states and DC combined have complete profiles. "
+               "Gray = no complete profile for this period, not 'no problem'. "
+               + result["metadata"]["interpretation"] + order_note)
+    return mapping, ranking, decomposition, context
 
 
 @dash_app.callback(Output("trend-state", "value"), Input("trend-select", "n_clicks"),
