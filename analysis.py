@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import math
+from statistics import median
 from functools import lru_cache
 from pathlib import Path
 from itertools import combinations
@@ -93,6 +94,10 @@ def priority_index(profiles: list[dict[str, str]], period: str,
         name: _percentile_scores([float(row[column]) for row in complete])
         for name, column in COMPONENTS.items()
     }
+    component_medians = {
+        name: round(median(float(row[column]) for row in complete), 3)
+        for name, column in COMPONENTS.items()
+    }
     results = []
     for index, row in enumerate(complete):
         component_scores = {name: round(scores[index], 3)
@@ -102,6 +107,13 @@ def priority_index(profiles: list[dict[str, str]], period: str,
             "state": row["locationabbr"], "state_name": row["locationdesc"],
             "score": round(score, 3), "component_percentiles": component_scores,
             "component_percentages": {name: float(row[column]) for name, column in COMPONENTS.items()},
+            "component_confidence_intervals": {
+                name: {
+                    "low": float(row[column[:-4] + "_ci_low"]),
+                    "high": float(row[column[:-4] + "_ci_high"]),
+                } if row[column[:-4] + "_ci_low"] and row[column[:-4] + "_ci_high"] else None
+                for name, column in COMPONENTS.items()
+            },
         })
     results.sort(key=lambda row: (-row["score"], row["state"]))
     for rank, row in enumerate(results, start=1):
@@ -122,6 +134,7 @@ def priority_index(profiles: list[dict[str, str]], period: str,
             "period_type": period_rows[0]["period_type"],
             "states_in_period": len(period_rows), "states_included": len(complete),
             "states_excluded": len(period_rows) - len(complete),
+            "component_medians": component_medians,
             "normalization": "within-period average-tie percentile rank, 0–100",
             "interpretation": "Exploratory public-health prioritization; not a clinical risk or care-quality score.",
             "denominator_warning": "SCD prevalence and conditional SCD indicators have different denominators.",

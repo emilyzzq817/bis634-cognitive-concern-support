@@ -94,6 +94,11 @@ dash_app.layout = html.Div([
         ]),
         html.P("Read Data & limitations before interpreting the results. These state-level survey estimates support public-health planning; they do not identify individuals or predict Alzheimer’s disease."),
     ], className="user-guide"),
+    html.Section([
+        html.H2("Concerned about your memory?"),
+        html.P("This dashboard summarizes state-level survey data and cannot assess or diagnose an individual. If you have concerns about memory or thinking, discuss them with a health-care professional."),
+        html.A("Read CDC guidance on dementia symptoms", href="https://www.cdc.gov/alzheimers-dementia/signs-symptoms/index.html", target="_blank", rel="noopener noreferrer"),
+    ], className="public-resource"),
     dcc.Tabs([
         dcc.Tab(label="Priority Index", children=[html.Div([
             html.H2("Where might further investigation be useful?"),
@@ -262,10 +267,23 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
     row = next((item for item in result["data"] if item["state"] == state), None)
     if row is None:
         return f"{state} has no complete four-indicator profile for {period}."
+    medians = result["metadata"]["component_medians"]
+    selected_weights = dict(zip((item[0] for item in WEIGHT_COMPONENTS),
+                                (scd, function, assistance, discussion)))
+    leading_component = max((item for item in WEIGHT_COMPONENTS
+                             if selected_weights[item[0]] > 0),
+                            key=lambda item: row["component_percentiles"][item[0]])
     metrics = [
         html.Div([
             html.Div([html.Strong(label), html.Span(qid, className="weight-code")]),
             html.Div(f"{row['component_percentages'][name]:.1f}%", className="metric-value"),
+            html.Small(
+                f"95% CI: {row['component_confidence_intervals'][name]['low']:.1f}–"
+                f"{row['component_confidence_intervals'][name]['high']:.1f}%"
+                if row["component_confidence_intervals"][name] else "95% CI: unavailable"
+            ),
+            html.Small(f"Scored-state median: {medians[name]:.1f}% "
+                       f"({row['component_percentages'][name] - medians[name]:+.1f} percentage points)"),
             html.Small(f"Percentile rank: {row['component_percentiles'][name]:.1f} / 100 among scored states"),
             html.Small(denominator),
         ], className="metric-card")
@@ -275,15 +293,22 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
         html.Div([
             html.Div([
                 html.H3(f"{row['state_name']} profile"),
-                html.P(f"{period} · State-level CDC survey estimates"),
+                html.P(f"{period} {'pooled survey period' if result['metadata']['period_type'] == 'pooled' else 'survey year'} · State-level CDC survey estimates"),
             ]),
             html.Div([html.Strong(f"#{row['rank']}"),
                       html.Span(f" of {len(result['data'])} scored · index {row['score']:.1f}/100")],
                      className="state-rank"),
         ], className="state-detail-header"),
         html.Div(metrics, className="metric-grid"),
+        html.Div([
+            html.H4("Suggested follow-up"),
+            html.P(f"{leading_component[1]} has the highest relative percentile among the selected components. Review its population comparisons and observed annual estimates, then investigate local context before drawing conclusions."),
+        ], className="state-follow-up"),
         html.P("Percentiles compare each component with other scored states in this period. "
-               "The four raw percentages have different denominators and are not added directly.",
+               "The four raw percentages have different denominators and are not added directly. "
+               f"The index rank is calculated for {len(result['data'])} states/DC with complete profiles, "
+               "not a CDC clinical risk or healthcare-quality ranking. Differences from the median "
+               "are descriptive and do not establish statistical significance.",
                className="state-detail-footnote"),
     ])
 

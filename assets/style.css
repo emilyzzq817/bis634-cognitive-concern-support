@@ -12,6 +12,11 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
 .user-guide ol { margin: 6px 0; padding-left: 1.4rem; line-height: 1.55; }
 .user-guide li { margin-bottom: 4px; }
 .user-guide p { color: #526a78; font-size: 0.88rem; margin: 9px 0 0; line-height: 1.5; }
+.public-resource { background: #f8fbfc; border: 1px solid #dce8eb; border-radius: 14px; padding: 16px 22px; margin-bottom: 22px; }
+.public-resource h2 { font-size: 1rem; margin: 0 0 8px; }
+.public-resource p { color: #526a78; font-size: 0.88rem; line-height: 1.5; margin: 0 0 8px; }
+.public-resource a { color: #0b6977; font-size: 0.88rem; font-weight: 600; text-decoration: underline; }
+.public-resource a:focus-visible { outline: 2px solid #087e83; outline-offset: 3px; }
 .controls { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.4rem 0; }
 .controls > div { min-width: 190px; }
 .period-control { max-width: 320px; margin: 1.5rem 0; }
@@ -47,6 +52,9 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
 .metric-card strong { font-size: 0.9rem; }
 .metric-value { font-size: 1.8rem; font-weight: 700; color: #103f55; margin: 12px 0 7px; }
 .metric-card small { display: block; color: #526a78; line-height: 1.4; margin-top: 5px; }
+.state-follow-up { margin-top: 16px; padding: 12px 15px; background: #eaf4f4; border-radius: 9px; }
+.state-follow-up h4 { margin: 0 0 5px; font-size: 0.9rem; }
+.state-follow-up p { margin: 0; font-size: 0.84rem; line-height: 1.5; }
 .state-detail-footnote { font-size: 0.84rem; line-height: 1.5; margin: 15px 0 0; }
 .chart-panel { min-width: 0; border: 1px solid #e8eef0; border-radius: 12px; overflow: hidden; }
 .tab-container { display: flex; gap: 6px; background: transparent; }
