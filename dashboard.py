@@ -194,6 +194,8 @@ def update_index(period, scd, function, assistance, discussion):
     except Exception as error:
         return go.Figure(), [], f"API request failed: {error}", ""
     rows = result["data"]
+    scored_states = {row["state"] for row in rows}
+    unavailable_states = [state for state in STATES if state not in scored_states]
     mapping = go.Figure(go.Choropleth(locations=[r["state"] for r in rows],
         z=[r["score"] for r in rows], locationmode="USA-states",
         text=[r["state_name"] for r in rows], colorscale="Tealgrn",
@@ -213,15 +215,23 @@ def update_index(period, scd, function, assistance, discussion):
                           className="rank-track"),
                 html.Span(f"{row['score']:.1f}", className="rank-score"),
             ], id={"type": "ranking-state", "state": row["state"]},
-               className="rank-row", title=f"View {row['state_name']} profile")
+               className="rank-row rank-row-review" if row["rank"] <= 10 else "rank-row",
+               title=f"View {row['state_name']} profile")
             for row in rows[:15]
         ], className="ranking-rows"),
         html.P("Weighted percentile score (0–100) · click a state for details",
                className="ranking-caption"),
+        html.P("Amber rows: top 10 priority for further review; this is a display rule, not a CDC risk threshold.",
+               className="ranking-caption ranking-key"),
     ]
     meta = result["metadata"]
-    context = (f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
-               f"for {period}. Gray states have no score. {meta['interpretation']}")
+    context = [
+        html.P(f"{meta['states_included']} of 51 states/DC have a complete four-indicator profile "
+               f"for {period}. {meta['interpretation']}"),
+        html.P(f"Data unavailable for this period: {', '.join(unavailable_states)}. "
+               "Gray means no complete score; it does not mean zero cognitive concern.",
+               className="coverage-note") if unavailable_states else None,
+    ]
     sensitivity = meta["weight_sensitivity"]
     stability = (f"Weight sensitivity: {sensitivity['top_n_overlap']} of the top "
                  f"{sensitivity['top_n']} states also appear in the equal-weight top "
@@ -266,7 +276,10 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
         return f"State profile request failed: {error}"
     row = next((item for item in result["data"] if item["state"] == state), None)
     if row is None:
-        return f"{state} has no complete four-indicator profile for {period}."
+        return html.Div([
+            html.Strong(f"No complete priority score for {state} in {period}."),
+            html.P("The selected period lacks a complete four-indicator profile. This is unavailable data, not a zero value or evidence of low need."),
+        ], className="state-unavailable")
     medians = result["metadata"]["component_medians"]
     selected_weights = dict(zip((item[0] for item in WEIGHT_COMPONENTS),
                                 (scd, function, assistance, discussion)))
@@ -299,6 +312,8 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
                       html.Span(f" of {len(result['data'])} scored · index {row['score']:.1f}/100")],
                      className="state-rank"),
         ], className="state-detail-header"),
+        html.Div("Priority for further review · Top 10 of scored states in this period",
+                 className="priority-review-badge") if row["rank"] <= 10 else None,
         html.Div(metrics, className="metric-grid"),
         html.Div([
             html.H4("Suggested follow-up"),
@@ -307,7 +322,8 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
         html.P("Percentiles compare each component with other scored states in this period. "
                "The four raw percentages have different denominators and are not added directly. "
                f"The index rank is calculated for {len(result['data'])} states/DC with complete profiles, "
-               "not a CDC clinical risk or healthcare-quality ranking. Differences from the median "
+               "not a CDC clinical risk or healthcare-quality ranking. Top 10 is a display rule, "
+               "not a CDC risk threshold. Differences from the median "
                "are descriptive and do not establish statistical significance.",
                className="state-detail-footnote"),
     ])
