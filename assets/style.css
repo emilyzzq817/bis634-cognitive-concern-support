@@ -81,3 +81,9 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
   .state-rank { text-align: left; margin-top: 12px; }
   .rank-row { grid-template-columns: 1.2rem minmax(85px, 1fr) minmax(60px, 1.4fr) 2rem; gap: 4px; }
 }
+
+.trend-sidebar { flex: 0 1 220px; max-height: 70vh; overflow-y: auto; box-sizing: border-box; padding: 14px; background: #f7fafb; border: 1px solid #dce8eb; border-radius: 12px; }
+.trend-sidebar button { background: white; border: 1px solid #91b4b7; color: #214e57; font-weight: 600; border-radius: 6px; padding: 6px 9px; margin: 0 6px 10px 0; cursor: pointer; }
+.trend-sidebar input { accent-color: #087e83; }
+#trend-context:empty { display: none; }
+@media (max-width: 700px) { .trend-sidebar { flex-basis: 100%; max-height: 220px; } }

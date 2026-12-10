@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Flask, jsonify, redirect, request
 
 from analysis import (COMPONENTS, available_periods, demographic_gap, load_long,
-                      load_profiles, priority_index, trend_analysis)
+                      load_profiles, priority_index, trend_analysis, trend_many)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -151,6 +151,23 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
         try:
             result = trend_analysis(
                 load_long(), request.args.get("state", ""),
+                request.args.get("indicator", ""),
+                _integer_arg("start_year", 2015),
+                _integer_arg("end_year", 2022),
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 400
+        return jsonify(result)
+
+    @app.get("/api/analysis/trend-multi")
+    def trend_multi_endpoint():
+        allowed = {"states", "indicator", "start_year", "end_year"}
+        unknown = set(request.args) - allowed
+        if unknown:
+            return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
+        try:
+            result = trend_many(
+                load_long(), request.args.get("states", ""),
                 request.args.get("indicator", ""),
                 _integer_arg("start_year", 2015),
                 _integer_arg("end_year", 2022),
