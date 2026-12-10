@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, redirect, request
 
-from analysis import (COMPONENTS, available_periods, demographic_gap, load_long,
+from analysis import (ANNUAL_PERIODS, PERIOD_ERROR, COMPONENTS, available_periods, demographic_gap, load_long,
                       load_profiles, priority_index, trend_analysis)
 
 
@@ -124,13 +124,16 @@ def create_app(data_path: Path = DATA_PATH) -> Flask:
 
     @app.get("/api/analysis/priority-index")
     def priority_index_endpoint():
+        period = request.args.get("period", "2019")
+        if period not in ANNUAL_PERIODS:
+            return jsonify({"error": PERIOD_ERROR}), 400
         allowed = {"period"} | {f"w_{name}" for name in COMPONENTS}
         unknown = set(request.args) - allowed
         if unknown:
             return jsonify({"error": "unknown parameters", "parameters": sorted(unknown)}), 400
         try:
             weights = {name: float(request.args.get(f"w_{name}", "1")) for name in COMPONENTS}
-            result = priority_index(load_profiles(), request.args.get("period", "2019-2022"), weights)
+            result = priority_index(load_profiles(), period, weights)
         except ValueError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify(result)

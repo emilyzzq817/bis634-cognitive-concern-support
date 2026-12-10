@@ -10,6 +10,15 @@ from itertools import combinations
 
 WIDE_PATH = Path(__file__).resolve().parent / "data/processed/state_overall_wide.csv"
 LONG_PATH = Path(__file__).resolve().parent / "data/processed/cognitive_decline_clean_long.csv"
+STATES = [
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
+    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+]
+ANNUAL_PERIODS = tuple(str(year) for year in range(2015, 2023))
+PERIOD_ERROR = "period must be a single year 2015–2022"
+
 COMPONENTS = {
     "scd": "scd_prevalence_pct",
     "function": "functional_difficulty_pct",
@@ -40,6 +49,8 @@ def load_long(path: Path = LONG_PATH) -> list[dict[str, str]]:
 def available_periods(profiles: list[dict[str, str]]) -> list[dict]:
     periods = {}
     for row in profiles:
+        if row["period_type"] != "annual" or row["period_label"] not in ANNUAL_PERIODS:
+            continue
         key = row["period_label"]
         item = periods.setdefault(key, {"period": key, "period_type": row["period_type"],
                                         "states_with_complete_profile": 0})
@@ -68,8 +79,8 @@ def _percentile_scores(values: list[float]) -> list[float]:
 
 def priority_index(profiles: list[dict[str, str]], period: str,
                    weights: dict[str, float]) -> dict:
-    if not period:
-        raise ValueError("period is required")
+    if period not in ANNUAL_PERIODS:
+        raise ValueError(PERIOD_ERROR)
     if set(weights) != set(COMPONENTS):
         raise ValueError("weights must define scd, function, assistance, and discussion")
     if any(not math.isfinite(weight) or weight < 0 for weight in weights.values()):
@@ -78,7 +89,7 @@ def priority_index(profiles: list[dict[str, str]], period: str,
     if total_weight <= 0:
         raise ValueError("at least one weight must be positive")
 
-    period_rows = [row for row in profiles if row["period_label"] == period]
+    period_rows = [row for row in profiles if row["period_type"] == "annual" and row["period_label"] == period]
     if not period_rows:
         raise ValueError(f"unknown period: {period}")
     complete = [row for row in period_rows if row["complete_four_indicator_profile"] == "True"
@@ -108,6 +119,8 @@ def priority_index(profiles: list[dict[str, str]], period: str,
         "data": results,
         "metadata": {
             "period_type": period_rows[0]["period_type"],
+            "excluded_periods": ["2019-2022"],
+            "states_without_data": sorted(set(STATES) - {row["state"] for row in results}),
             "states_in_period": len(period_rows), "states_included": len(complete),
             "states_excluded": len(period_rows) - len(complete),
             "normalization": "within-period average-tie percentile rank, 0–100",

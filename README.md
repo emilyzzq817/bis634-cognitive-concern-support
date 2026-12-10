@@ -84,9 +84,9 @@ and exposes the dashboard at `/dashboard/` (with `/` redirecting there).
   (maximum 500); `offset` defaults to 0. The response contains `parameters`,
   `data`, and `metadata` (`total_matching`, `returned`, `next_offset`,
   `source_file`). Invalid parameters return HTTP 400 with an `error` field.
-- `GET /api/metadata/periods`: available annual and pooled periods with complete-profile counts.
+- `GET /api/metadata/periods`: available annual periods with complete-profile counts.
 - `GET /api/analysis/priority-index`: state ranking for one `period` (default
-  `2019-2022` pooled). Optional weights `w_scd`, `w_function`, `w_assistance`,
+  `2019`; four-digit years 2015–2022 only). Optional weights `w_scd`, `w_function`, `w_assistance`,
   and `w_discussion` default to 1. Weights must be finite and nonnegative, with
   at least one positive. The response includes each state's component raw
   percentages, within-period percentile ranks, weighted score, rank, and
@@ -121,9 +121,11 @@ alone do not establish statistical significance.
 
 The priority index is a transparent comparison tool. Its four components have
 different denominators, so each is converted to a 0–100 percentile rank among
-states in the selected period before weighting. Pooled and annual estimates are
-never combined in one ranking. The default pooled period offers broader state
-coverage than a single annual year. Scores are not clinical risks or measures
+states in the selected year before weighting.
+
+The index uses single survey years only. CDC rows labeled 2019–2022 are excluded: for 38 of 48 states they are identical to that state's most recent single year, and CDC does not document how they were produced. The default year is 2019, which has complete four-indicator profiles for 32 states (second only to 2015 with 34) and is the last survey year before COVID-19 disrupted BRFSS data collection in 2020. Users can select any year from 2015 to 2022.
+
+Scores are not clinical risks or measures
 of health-care quality.
 
 ## Source
