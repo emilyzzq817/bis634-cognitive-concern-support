@@ -81,8 +81,8 @@ dash_app.layout = html.Div([
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
             html.Div([
-                selector("State", dcc.Dropdown(id="trend-state", options=STATE_OPTIONS,
-                                               value="CT", clearable=False)),
+                selector("States (up to five)", dcc.Dropdown(id="trend-state", options=STATE_OPTIONS,
+                                               value=["CT"], multi=True)),
                 selector("Indicator", dcc.Dropdown(id="trend-indicator",
                     options=INDICATOR_OPTIONS, value="scd_prevalence", clearable=False)),
                 selector("First year", dcc.Dropdown(id="trend-start", options=YEARS,
@@ -90,8 +90,10 @@ dash_app.layout = html.Div([
                 selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
                                                     value=2022, clearable=False)),
             ], className="controls"),
+            dcc.Checklist(id="trend-national", options=[{"label": "Show national (US) line", "value": "US"}],
+                          value=["US"]),
             html.Div(id="trend-context"), dcc.Graph(id="trend-chart"),
-            note("Only observed annual points are plotted. Two points support a change comparison; at least three support an exploratory slope."),
+            note("Lines connect observed years only; years without published estimates are skipped, not interpolated. The US line reflects only the states that fielded the module each year, so year-to-year changes may reflect changes in which states participated."),
         ], style=CARD)]),
         dcc.Tab(label="Population comparisons", children=[html.Div([
             html.H2("Which groups differ within a state and year?"),
@@ -162,35 +164,52 @@ def update_index(period, scd, function, assistance, discussion):
 
 @dash_app.callback(Output("trend-chart", "figure"), Output("trend-context", "children"),
                    Input("trend-state", "value"), Input("trend-indicator", "value"),
-                   Input("trend-start", "value"), Input("trend-end", "value"))
-def update_trend(state, indicator, start, end):
+                   Input("trend-start", "value"), Input("trend-end", "value"),
+                   Input("trend-national", "value"))
+def update_trend(states, indicator, start, end, national):
+    fig = go.Figure()
     if start > end:
-        return go.Figure(), "First year must be no later than last year."
-    try:
-        result = api_get("/api/analysis/trend", state=state, indicator=indicator,
-                         start_year=start, end_year=end)
-    except Exception as error:
-        return go.Figure(), f"API request failed: {error}"
-    points = result["data"]
-    fig = go.Figure(go.Scatter(x=[p["year"] for p in points],
-        y=[p["estimate_pct"] for p in points], mode="markers",
-        error_y=dict(type="data", symmetric=False,
-                     array=[p["ci_high"] - p["estimate_pct"] for p in points],
-                     arrayminus=[p["estimate_pct"] - p["ci_low"] for p in points]),
-        marker=dict(size=9, color="#286b8d")))
-    fig.update_layout(title="Published annual estimates with confidence intervals",
-                      xaxis=dict(title="Survey year", dtick=1, range=[start - 0.3, end + 0.3]),
-                      yaxis=dict(title="Percentage", range=[0, 100]))
-    analysis = result["analysis"]
-    missing = result["metadata"]["missing_years"]
-    summary = [f"{len(points)} observed years; {len(missing)} missing or suppressed years.",
-               f"Classification: {analysis['classification']}."]
-    if analysis["first_to_last_change_pp"] is not None:
-        summary.append(f"First-to-last change: {analysis['first_to_last_change_pp']} percentage points.")
-    if analysis["slope_pp_per_year"] is not None:
-        summary.append(f"Exploratory slope: {analysis['slope_pp_per_year']} percentage points/year.")
-    context = " ".join(summary)
-    return fig, context
+        return fig, "First year must be no later than last year."
+    states = states or []
+    selected = states[:5]
+    messages = []
+    if len(states) > 5:
+        messages.append("Showing the first five selected states.")
+    if national:
+        selected = selected + ["US"]
+    if not selected:
+        messages.append("Select a state or enable the US line.")
+    colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00"]
+    for index, state in enumerate(selected):
+        try:
+            result = api_get("/api/analysis/trend", state=state, indicator=indicator,
+                             start_year=start, end_year=end)
+        except Exception as error:
+            messages.append(f"{state}: API request failed: {error}")
+            continue
+        points = result["data"]
+        if not points:
+            messages.append(f"{state}: no published estimates in the selected years.")
+            continue
+        is_us = state == "US"
+        name = result["metadata"]["location_name"]
+        details = [[p["ci_low"], p["ci_high"], p.get("states_reporting")] for p in points]
+        hover = name + "<br>Year: %{x}<br>Estimate: %{y:.1f}%<br>95% CI: %{customdata[0]:.1f}–%{customdata[1]:.1f}%"
+        if is_us:
+            hover += "<br>US estimate, based on %{customdata[2]} participating states"
+        fig.add_trace(go.Scatter(
+            x=[p["year"] for p in points], y=[p["estimate_pct"] for p in points],
+            customdata=details, name=state, mode="lines+markers", connectgaps=True,
+            line=dict(color="#666666" if is_us else colors[index], dash="dash" if is_us else "solid"),
+            hovertemplate=hover + "<extra></extra>"))
+        analysis = result["analysis"]
+        if analysis["slope_pp_per_year"] is not None:
+            messages.append(f"{state}: exploratory slope {analysis['slope_pp_per_year']:+g} percentage points/year.")
+        elif analysis["first_to_last_change_pp"] is not None:
+            messages.append(f"{state}: first-to-last change {analysis['first_to_last_change_pp']:+g} percentage points.")
+    fig.update_layout(title="Published annual estimates", xaxis=dict(title="Survey year", dtick=1),
+                      yaxis_title="Estimate (%)")
+    return fig, " ".join(messages)
 
 
 @dash_app.callback(Output("demo-chart", "figure"), Output("demo-context", "children"),

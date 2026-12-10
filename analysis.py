@@ -126,15 +126,23 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         raise ValueError(f"indicator must be one of: {', '.join(sorted(INDICATORS))}")
     if not 2015 <= start_year <= end_year <= 2022:
         raise ValueError("year range must be within 2015–2022, with start_year <= end_year")
-    matching = [row for row in rows if row["locationabbr"] == state
-                and row["location_level"] == "state_or_dc"
-                and row["period_type"] == "annual" and row["indicator"] == indicator
-                and row["is_overall_stratum"] == "True"
-                and start_year <= int(row["yearstart"]) <= end_year]
-    if not any(row["locationabbr"] == state and row["location_level"] == "state_or_dc"
-               for row in rows):
-        raise ValueError(f"unknown state/DC abbreviation: {state}")
-    by_year = {int(row["yearstart"]): row for row in matching}
+    level = "national" if state == "US" else "state_or_dc"
+    locations = [row for row in rows if row["locationabbr"] == state and row["location_level"] == level]
+    if not locations:
+        raise ValueError(f"unknown state/DC or US abbreviation: {state}")
+    by_year = {}
+    reporting = {}
+    for row in rows:
+        if (row["period_type"] != "annual" or row["indicator"] != indicator
+                or row["is_overall_stratum"] != "True"):
+            continue
+        year = int(row["yearstart"])
+        if not start_year <= year <= end_year:
+            continue
+        if row["locationabbr"] == state and row["location_level"] == level:
+            by_year[year] = row
+        if state == "US" and row["location_level"] == "state_or_dc" and row["analysis_ready"] == "True":
+            reporting.setdefault(year, set()).add(row["locationabbr"])
     observations = []
     missing_years = []
     for year in range(start_year, end_year + 1):
@@ -147,6 +155,8 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
             observations.append({"year": year, "estimate_pct": float(row["data_value"]),
                                  "ci_low": float(row["low_confidence_limit"]),
                                  "ci_high": float(row["high_confidence_limit"])})
+            if state == "US":
+                observations[-1]["states_reporting"] = len(reporting.get(year, ()))
     if len(observations) >= 3:
         years = [point["year"] for point in observations]
         values = [point["estimate_pct"] for point in observations]
@@ -171,7 +181,8 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         "analysis": {"classification": classification,
                      "first_to_last_change_pp": round(change, 3) if change is not None else None,
                      "slope_pp_per_year": round(slope, 3) if slope is not None else None},
-        "metadata": {"observations_used": len(observations),
+        "metadata": {"location_name": locations[0].get("locationdesc", state),
+                     "observations_used": len(observations),
                      "missing_years": missing_years,
                      "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
                      "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
