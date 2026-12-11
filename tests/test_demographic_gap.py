@@ -33,6 +33,23 @@ class DemographicGapTests(unittest.TestCase):
         self.assertEqual(result["metadata"]["groups_excluded"][0]["reason"],
                          "suppressed_unreliable")
 
+    def test_ct_2022_race_and_overall_reference(self):
+        result = demographic_gap(load_long(), "CT", 2022, "talked_to_professional", "race_ethnicity")
+        self.assertEqual([row["group_id"] for row in result["data"]], ["WHT"])
+        self.assertEqual(len(result["metadata"]["groups_excluded"]), 4)
+        self.assertEqual(result["reference"]["label"], "State overall")
+        self.assertLessEqual(result["reference"]["ci_low"], result["reference"]["estimate_pct"])
+        self.assertLessEqual(result["reference"]["estimate_pct"], result["reference"]["ci_high"])
+
+    def test_reference_missing_and_suppressed(self):
+        rows = [self.row("MALE", 40)]
+        for reason in ["not_published", "suppressed_unreliable"]:
+            if reason == "suppressed_unreliable":
+                rows.append(self.row("OVERALL", status=reason))
+            result = demographic_gap(rows, "CT", 2022, "talked_to_professional", "sex")
+            self.assertIsNone(result["reference"])
+            self.assertEqual(result["metadata"]["reference_reason"], reason)
+
     def test_real_data_age_and_sex_coverage(self):
         rows = load_long()
         # A real annual state/indicator combination with both age and sex groups.

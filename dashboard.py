@@ -176,8 +176,10 @@ dash_app.layout = html.Div([
                     value="sex", clearable=False)),
             ], className="controls"),
             html.Div(id="demo-context", className="result-context"),
-            dcc.Graph(id="demo-chart", className="chart-panel"),
-            note("Compare published estimates and their confidence intervals. A percentage-point difference alone does not establish statistical significance."),
+            html.Div(dcc.Graph(id="demo-chart", className="chart-panel", style={"minWidth": "600px"}),
+                     style={"overflowX": "auto"}),
+            html.Div(id="demo-comparisons"),
+            note("Each estimate is the percentage within that group, so values do not add up to 100%. A difference in points does not by itself establish statistical significance."),
         ], style=CARD)]),
         dcc.Tab(label="Data & limitations", children=[html.Div([
             html.H2("How the data reach the charts"),
@@ -413,6 +415,7 @@ def update_trend(states, indicator, start, end, national):
 
 
 @dash_app.callback(Output("demo-chart", "figure"), Output("demo-context", "children"),
+                   Output("demo-comparisons", "children"),
                    Input("demo-state", "value"), Input("demo-year", "value"),
                    Input("demo-indicator", "value"), Input("demo-group", "value"))
 def update_demographic(state, year, indicator, group_by):
@@ -420,37 +423,59 @@ def update_demographic(state, year, indicator, group_by):
         result = api_get("/api/analysis/demographic-gap", state=state, year=year,
                          indicator=indicator, group_by=group_by)
     except Exception as error:
-        return go.Figure(), f"API request failed: {error}"
-    rows = result["data"]
-    fig = go.Figure(go.Scatter(x=[r["estimate_pct"] for r in rows],
-        y=[r["group"] for r in rows], mode="markers",
-        marker=dict(size=12, color="#087e83"),
-        error_x=dict(type="data", symmetric=False,
-                     array=[r["ci_high"] - r["estimate_pct"] for r in rows],
-                     arrayminus=[r["estimate_pct"] - r["ci_low"] for r in rows])))
-    if not rows:
-        fig.add_annotation(text="No published group estimates for this selection", x=0.5, y=0.5,
-                           xref="paper", yref="paper", showarrow=False)
-    if rows:
-        low = min(r["ci_low"] for r in rows)
-        high = max(r["ci_high"] for r in rows)
+        return go.Figure(), f"API request failed: {error}", None
+    meta = result["metadata"]
+    groups = meta["group_order"]
+    positions = {group: index for index, group in enumerate(groups)}
+    fig = go.Figure()
+    for row in result["data"]:
+        y = positions[row["group"]]
+        fig.add_trace(go.Scatter(x=[row["ci_low"], row["ci_high"]], y=[y, y],
+                                 mode="lines", line=dict(color="#087e83", width=2),
+                                 hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=[row["estimate_pct"]], y=[y], mode="markers",
+                                 marker=dict(size=12, color="#087e83"),
+                                 customdata=[[row["group"], row["ci_low"], row["ci_high"]]],
+                                 hovertemplate="%{customdata[0]}<br>Estimate: %{x:.1f}%"
+                                               "<br>95% CI: %{customdata[1]:.1f}–%{customdata[2]:.1f}%<extra></extra>"))
+    reasons = {"suppressed_unreliable": "Suppressed — sample too small or unreliable",
+               "no_data_available": "Not published by CDC", "not_published": "Not published by CDC",
+               "available_no_confidence_interval": "Confidence interval unavailable"}
+    for row in meta["groups_excluded"]:
+        reason = reasons.get(row["reason"], row["reason"].replace("_", " "))
+        fig.add_annotation(xref="paper", x=0.02, xanchor="left", y=positions[row["group"]],
+                           text=f"<i>{reason}</i>", showarrow=False,
+                           bgcolor="rgba(255,255,255,0.88)", font=dict(color="#606970"))
+    reference = result["reference"]
+    bounds = list(result["data"])
+    if reference:
+        bounds.append(reference)
+        fig.add_vrect(exclude_empty_subplots=False, x0=reference["ci_low"], x1=reference["ci_high"],
+                      fillcolor="#dce9ee", opacity=0.65, line_width=0, layer="below")
+        fig.add_vline(exclude_empty_subplots=False, x=reference["estimate_pct"], line_dash="dash", line_color="#37586a",
+                      annotation_text=f"State overall: {reference['estimate_pct']:.1f}%",
+                      annotation_position="top", annotation_yshift=8)
+    x_range = [0, 100]
+    if bounds:
+        low = min(row["ci_low"] for row in bounds)
+        high = max(row["ci_high"] for row in bounds)
         pad = max(3, (high - low) * 0.15)
         x_range = [max(0, low - pad), min(100, high + pad)]
-    else:
-        x_range = [0, 100]
-    chart_layout(fig, title="Available group estimates with 95% confidence intervals",
-                 height=400, xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
-                 yaxis=dict(autorange="reversed"),
-                 margin=dict(l=175, r=40, t=60, b=60))
-    meta = result["metadata"]
-    omitted = ", ".join(f"{r['group']} ({r['reason']})" for r in meta["groups_excluded"])
-    differences = "; ".join(
-        f"{r['group_1']} minus {r['group_2']}: {r['difference_pp_group_1_minus_2']:+g} percentage points"
-        for r in result["comparisons"])
-    context = (f"{meta['groups_available']} of {meta['groups_expected']} groups available. "
-               f"{differences + '.' if differences else 'Insufficient groups for comparison.'} "
-               f"Omitted: {omitted or 'none'}. Differences are descriptive, not significance tests.")
-    return fig, context
+    chart_layout(fig, title="Group estimates with 95% confidence intervals", showlegend=False,
+                 height=230 + 45 * len(groups), xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
+                 yaxis=dict(tickmode="array", tickvals=list(range(len(groups))), ticktext=groups,
+                            range=[len(groups) - 0.5, -0.5]),
+                 margin=dict(l=175, r=40, t=90, b=60))
+    coverage = f"{meta['groups_available']} of {meta['groups_expected']} groups"
+    if not result["comparisons"]:
+        return fig, html.Strong(f"Only {coverage} have a published estimate — group comparison is not possible for this selection."), None
+    table = dash_table.DataTable(columns=[
+        {"name": "First group", "id": "group_1"}, {"name": "Second group", "id": "group_2"},
+        {"name": "First minus second (percentage points)", "id": "difference_pp_group_1_minus_2"}],
+        data=result["comparisons"], style_table={"overflowX": "auto"},
+        style_header={"backgroundColor": "#eaf4f4", "fontWeight": "bold"},
+        style_cell={"fontFamily": "Arial, sans-serif", "padding": "8px", "textAlign": "left"})
+    return fig, f"{coverage} have a published estimate.", table
 
 
 @dash_app.callback(Output("pipeline-context", "children"), Input("pipeline-context", "id"))

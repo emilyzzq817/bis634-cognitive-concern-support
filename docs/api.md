@@ -87,6 +87,9 @@ The response includes the normalized selection in `parameters.states`, a single-
 
 ### `GET /api/analysis/demographic-gap`
 
+`reference` contains the published annual state overall estimate for the same indicator and year, with `label` ("State overall"), `estimate_pct`, `ci_low`, and `ci_high`. Both age and secondary strata must be overall. When that row is absent or not analysis-ready, `reference` is null and `metadata.reference_reason` gives the reason (otherwise null). `metadata.group_order` lists all group labels in display order.
+
+
 Required `state`, `year`, `indicator`, and `group_by`. `group_by` is `age`,
 `sex`, or `race_ethnicity`. `year` must be an annual year from 2015–2022.
 The indicator choices are the same as for `/api/analysis/trend`.

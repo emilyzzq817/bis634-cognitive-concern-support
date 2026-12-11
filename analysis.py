@@ -263,6 +263,17 @@ def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
                 and row["location_level"] == "state_or_dc"
                 and row["period_type"] == "annual" and int(row["yearstart"]) == year
                 and row["indicator"] == indicator]
+    overall = next((row for row in selected if row["stratificationid1"] == "AGE_OVERALL"
+                    and row["stratificationid2"] == "OVERALL"), None)
+    reference = None
+    reference_reason = "not_published"
+    if overall is not None:
+        reference_reason = overall["estimate_status"]
+        if overall["analysis_ready"] == "True":
+            reference = {"label": "State overall", "estimate_pct": float(overall["data_value"]),
+                         "ci_low": float(overall["low_confidence_limit"]),
+                         "ci_high": float(overall["high_confidence_limit"])}
+            reference_reason = None
     if group_by == "age":
         selected = [row for row in selected if row["stratificationid2"] == "OVERALL"]
         by_group = {row["stratificationid1"]: row for row in selected}
@@ -297,8 +308,9 @@ def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
     return {
         "parameters": {"state": state, "year": year, "indicator": indicator,
                        "group_by": group_by},
-        "data": available, "comparisons": comparisons,
-        "metadata": {"groups_expected": len(GROUPS[group_by]),
+        "data": available, "comparisons": comparisons, "reference": reference,
+        "metadata": {"group_order": list(GROUPS[group_by].values()),
+                     "reference_reason": reference_reason, "groups_expected": len(GROUPS[group_by]),
                      "groups_available": len(available), "groups_excluded": excluded,
                      "comparison_status": "available" if comparisons else "insufficient_groups",
                      "denominator_note": "Q30 is among the selected age population; Q31/Q41/Q42 are among respondents reporting SCD.",
