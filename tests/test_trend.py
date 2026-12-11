@@ -1,6 +1,6 @@
 import unittest
 
-from analysis import load_long, trend_analysis
+from analysis import load_long, trend_analysis, trend_many
 
 
 class TrendTests(unittest.TestCase):
@@ -46,6 +46,31 @@ class TrendTests(unittest.TestCase):
         self.assertEqual(result["analysis"]["classification"], "insufficient_data")
         self.assertIn({"year": 2017, "reason": "suppressed_unreliable"},
                       result["metadata"]["missing_years"])
+
+    def test_us_annual_observations_and_reporting_counts(self):
+        rows = load_long()
+        result = trend_analysis(rows, "US", "scd_prevalence")
+        self.assertTrue(result["data"])
+        for point in result["data"]:
+            states = {r["locationabbr"] for r in rows if r["location_level"] == "state_or_dc"
+                      and r["yearstart"] == str(point["year"]) and r["period_type"] == "annual"
+                      and r["indicator"] == "scd_prevalence" and r["is_overall_stratum"] == "True"
+                      and r["analysis_ready"] == "True"}
+            self.assertEqual(point["states_reporting"], len(states))
+
+    def test_batch_all_locations(self):
+        result = trend_many(load_long(), "all", "scd_prevalence")
+        self.assertEqual(len(result["data"]), 52)
+        self.assertIn("DC", result["data"])
+        self.assertIn("US", result["data"])
+
+    def test_batch_reports_all_invalid_codes(self):
+        with self.assertRaisesRegex(ValueError, "XX, ZZ"):
+            trend_many([], "CT,XX,ZZ", "scd_prevalence")
+
+    def test_unknown_state(self):
+        with self.assertRaises(ValueError):
+            trend_analysis(load_long(), "XX", "scd_prevalence")
 
     def test_real_data_has_no_duplicate_annual_overall_keys(self):
         rows = load_long()

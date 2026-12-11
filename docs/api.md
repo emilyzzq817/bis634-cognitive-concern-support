@@ -62,7 +62,7 @@ validated clinical risk score.
 
 ### `GET /api/analysis/trend`
 
-Required `state` and `indicator`. Valid indicators: `scd_prevalence`,
+Required `state` (state/DC code or `US`) and `indicator`. Valid indicators: `scd_prevalence`,
 `functional_difficulty`, `needs_assistance`, and `talked_to_professional`.
 Optional `start_year` and `end_year` default to 2015 and 2022 and must be
 within that range in ascending order.
@@ -81,8 +81,26 @@ change (or `null`), and slope in percentage points per year (or `null`).
 Three or more observations yield an exploratory OLS slope; two yield only
 change; fewer yield `insufficient_data`. Pooled estimates are excluded and
 missing years are not interpolated.
+For `state=US`, the response also gives `states_reporting` per observed year;
+the other-state median is not computed for the national series.
+
+The Priority Index's searchable state dropdown uses the selected state code to
+request this endpoint for the linked annual chart. Searching is a dashboard
+interaction, not a separate API route. Map and ranking selection use the same
+state code and endpoint.
+
+### `GET /api/analysis/trend-multi`
+
+Request multiple annual trends from one cleaned-data snapshot. Pass `states` as a comma-separated list of abbreviations (including DC or US), or use `all` for all 52 locations. The indicator and year bounds follow the single-location trend endpoint. Invalid codes return HTTP 400 with all offending codes in the error message.
+
+Example: `/api/analysis/trend-multi?states=CT,TX,US&indicator=scd_prevalence&start_year=2015&end_year=2022`.
+
+The response includes the normalized selection in `parameters.states`, a single-location trend result per code in `data`, and `metadata.locations_requested`. Each US observation includes `states_reporting`, the number of states and DC with an analysis-ready overall estimate for that year and indicator.
 
 ### `GET /api/analysis/demographic-gap`
+
+`reference` contains the published annual state overall estimate for the same indicator and year, with `label` ("State overall"), `estimate_pct`, `ci_low`, and `ci_high`. Both age and secondary strata must be overall. When that row is absent or not analysis-ready, `reference` is null and `metadata.reference_reason` gives the reason (otherwise null). `metadata.group_order` lists all group labels in display order.
+
 
 Required `state`, `year`, `indicator`, and `group_by`. `group_by` is `age`,
 `sex`, or `race_ethnicity`. `year` must be an annual year from 2015–2022.

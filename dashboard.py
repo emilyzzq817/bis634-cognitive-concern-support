@@ -7,10 +7,11 @@ import os
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from dash import ALL, Dash, Input, Output, ctx, dcc, html, no_update
+from dash import ALL, Dash, Input, Output, ctx, dash_table, dcc, html, no_update
 from flask import request
 import plotly.graph_objects as go
 
+from analysis import STATES, load_profiles
 from app import app as server
 
 
@@ -49,13 +50,12 @@ WEIGHT_COMPONENTS = [
      "Denominator: adults reporting SCD."),
 ]
 YEARS = [{"label": str(year), "value": year} for year in range(2015, 2023)]
-STATES = [
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
-    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
-    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
-    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
-]
 STATE_OPTIONS = [{"label": state, "value": state} for state in STATES]
+STATE_NAMES = {row["locationabbr"]: row["locationdesc"] for row in load_profiles()}
+STATE_SEARCH_OPTIONS = [
+    {"label": f"{STATE_NAMES.get(state, state)} ({state})", "value": state}
+    for state in STATES
+]
 CARD = {"padding": "1.5rem", "background": "white", "borderRadius": "18px",
         "boxShadow": "0 14px 38px rgba(24, 52, 69, 0.07)", "marginBottom": "1rem"}
 CHART_STYLE = {"font": {"family": "Arial, sans-serif", "color": "#183449"},
@@ -88,8 +88,8 @@ dash_app.layout = html.Div([
     html.Section([
         html.H2("How to use this dashboard"),
         html.Ol([
-            html.Li("Start with Priority Index: choose a period, adjust the weights, and click a colored state on the map or a state in the ranking to inspect its profile."),
-            html.Li("Open Annual change to inspect the years actually observed for a state and indicator."),
+            html.Li("Start with Priority Index: choose a period, adjust the weights, then search for a state or click it on the map or ranking to inspect its profile."),
+            html.Li("Open Annual change to compare states with the US estimate. Use Clear all to focus on a few states."),
             html.Li("Use Population comparisons to compare published estimates and confidence intervals for groups within a state and year."),
         ]),
         html.P("Read Data & limitations before interpreting the results. These state-level survey estimates support public-health planning; they do not identify individuals or predict Alzheimer’s disease."),
@@ -107,6 +107,10 @@ dash_app.layout = html.Div([
                 id="index-period", options=[{"label": "2019–2022 pooled", "value": "2019-2022"}] +
                 [{"label": str(y), "value": str(y)} for y in range(2015, 2023)],
                 value="2019-2022", clearable=False)), className="period-control"),
+            html.Div(selector("Find a state", dcc.Dropdown(
+                id="index-state-search", options=STATE_SEARCH_OPTIONS,
+                placeholder="Search by state name or abbreviation", searchable=True,
+                clearable=True)), className="period-control"),
             note("Set a weight to 0 to exclude that component; higher weights give it more influence. "
                  "The index combines percentile ranks within the selected period, not the raw percentages."),
             html.Div([
@@ -121,14 +125,13 @@ dash_app.layout = html.Div([
             ], className="weight-grid"),
             html.Div(id="index-context", className="result-context"),
             html.Div(id="index-sensitivity", className="result-context sensitivity-context"),
-            note("Click a colored state on the map, or a state name in the ranking, to inspect its profile."),
+            note("Search for a state, click it on the map, or select its name in the ranking to inspect its profile."),
             html.Div([
                 dcc.Graph(id="index-map", className="chart-panel"),
                 html.Div(id="index-ranking", className="ranking-panel chart-panel"),
             ], className="index-charts"),
-            dcc.Store(id="selected-state"),
             html.Div(id="state-detail", className="state-detail", children=
-                     "Select a state on the map or in the ranking to view its profile."),
+                     "Search or select a state to view its profile."),
             html.Div([
                 html.H3(id="state-annual-title"),
                 note("Annual observations are separate from the selected index period. Points appear only in survey years with a published state estimate."),
@@ -142,18 +145,37 @@ dash_app.layout = html.Div([
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
             html.Div([
-                selector("State", dcc.Dropdown(id="trend-state", options=STATE_OPTIONS,
-                                               value="CT", clearable=False)),
-                selector("Indicator", dcc.Dropdown(id="trend-indicator",
-                    options=INDICATOR_OPTIONS, value="scd_prevalence", clearable=False)),
-                selector("First year", dcc.Dropdown(id="trend-start", options=YEARS,
-                                                     value=2015, clearable=False)),
-                selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
-                                                    value=2022, clearable=False)),
-            ], className="controls"),
-            html.Div(id="trend-context", className="result-context"),
-            dcc.Graph(id="trend-chart", className="chart-panel"),
-            note("Only observed annual points are plotted. Two points support a change comparison; at least three support an exploratory slope."),
+                html.Aside([
+                    html.Button("Select all", id="trend-select"),
+                    html.Button("Clear all", id="trend-clear"),
+                    dcc.Checklist(id="trend-national", options=[{"label": "Show national (US) line", "value": "US"}],
+                                  value=["US"]),
+                    dcc.Checklist(id="trend-state", options=STATE_OPTIONS, value=STATES,
+                                  labelStyle={"display": "block"}),
+                ], className="trend-sidebar"),
+                html.Div([
+                    html.Div([
+                        selector("Indicator", dcc.Dropdown(id="trend-indicator",
+                            options=INDICATOR_OPTIONS, value="scd_prevalence", clearable=False)),
+                        selector("First year", dcc.Dropdown(id="trend-start", options=YEARS,
+                                                             value=2015, clearable=False)),
+                        selector("Last year", dcc.Dropdown(id="trend-end", options=YEARS,
+                                                            value=2022, clearable=False)),
+                    ], className="controls"),
+                    html.Div(id="trend-context", className="result-context"), dcc.Graph(id="trend-chart", className="chart-panel"),
+                    note("Lines connect observed years only; years without published estimates are skipped, not interpolated. The US line reflects only the states that fielded the module each year, so year-to-year changes may reflect changes in which states participated."),
+                    html.H3("Trend summary"),
+                    dcc.Store(id="trend-rows"),
+                    dash_table.DataTable(id="trend-summary", columns=[
+                        {"name": label, "id": key} for key, label in [
+                            ("state", "Location"), ("years", "Observed years"),
+                            ("change", "First-to-last change (pp)"), ("slope", "Slope (pp/year)")]],
+                        sort_action="custom", sort_by=[], page_action="none",
+                        style_table={"overflowX": "auto"},
+                        style_header={"backgroundColor": "#eaf4f4", "fontWeight": "bold"},
+                        style_cell={"fontFamily": "Arial, sans-serif", "color": "#183449", "padding": "8px"}),
+                ], style={"flex": "1 1 420px", "minWidth": 0}),
+            ], style={"display": "flex", "gap": "1rem", "flexWrap": "wrap"}),
         ], style=CARD)]),
         dcc.Tab(label="Population comparisons", children=[html.Div([
             html.H2("Which groups differ within a state and year?"),
@@ -171,8 +193,10 @@ dash_app.layout = html.Div([
                     value="sex", clearable=False)),
             ], className="controls"),
             html.Div(id="demo-context", className="result-context"),
-            dcc.Graph(id="demo-chart", className="chart-panel"),
-            note("Compare published estimates and their confidence intervals. A percentage-point difference alone does not establish statistical significance."),
+            html.Div(dcc.Graph(id="demo-chart", className="chart-panel", style={"minWidth": "600px"}),
+                     style={"overflowX": "auto"}),
+            html.Div(id="demo-comparisons"),
+            note("Each estimate is the percentage within that group, so values do not add up to 100%. A difference in points does not by itself establish statistical significance."),
         ], style=CARD)]),
         dcc.Tab(label="Data & limitations", children=[html.Div([
             html.H2("How the data reach the charts"),
@@ -251,7 +275,7 @@ def update_index(period, scd, function, assistance, discussion):
     return mapping, ranking, context, stability
 
 
-@dash_app.callback(Output("selected-state", "data"),
+@dash_app.callback(Output("index-state-search", "value"),
                    Input("index-map", "clickData"),
                    Input({"type": "ranking-state", "state": ALL}, "n_clicks"),
                    prevent_initial_call=True)
@@ -267,12 +291,12 @@ def select_state(map_click, ranking_clicks):
 
 
 @dash_app.callback(Output("state-detail", "children"),
-                   Input("selected-state", "data"), Input("index-period", "value"),
+                   Input("index-state-search", "value"), Input("index-period", "value"),
                    Input("weight-scd", "value"), Input("weight-function", "value"),
                    Input("weight-assistance", "value"), Input("weight-discussion", "value"))
 def update_state_detail(state, period, scd, function, assistance, discussion):
     if not state:
-        return "Select a state on the map or in the ranking to view its profile."
+        return "Search or select a state to view its profile."
     if state not in STATES:
         return "Select a colored state with an available score."
     if sum([scd, function, assistance, discussion]) == 0:
@@ -342,7 +366,7 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
                    Output("state-annual-title", "children"),
                    Output("state-annual-chart", "figure"),
                    Output("state-annual-context", "children"),
-                   Input("selected-state", "data"),
+                   Input("index-state-search", "value"),
                    Input("state-annual-indicator", "value"))
 def update_state_annual_context(state, indicator):
     if not state or state not in STATES:
@@ -394,55 +418,77 @@ def update_state_annual_context(state, indicator):
                "shown on hover. The median is not population-weighted. No missing years are "
                "interpolated and the points are not connected. Differences are descriptive.")
     return {}, f"{state}: annual observations and same-year context", fig, context
+@dash_app.callback(Output("trend-state", "value"), Input("trend-select", "n_clicks"),
+                   Input("trend-clear", "n_clicks"), prevent_initial_call=True)
+def select_trend_states(_select, _clear):
+    return STATES if ctx.triggered_id == "trend-select" else []
+
+
+@dash_app.callback(Output("trend-summary", "data"), Input("trend-rows", "data"),
+                   Input("trend-summary", "sort_by"))
+def sort_trend_summary(rows, sort_by):
+    rows = rows or []
+    national = [row for row in rows if row["state"] == "US"]
+    states = [row for row in rows if row["state"] != "US"]
+    if sort_by:
+        key = sort_by[0]["column_id"]
+        valid = [row for row in states if row[key] is not None]
+        missing = [row for row in states if row[key] is None]
+        states = sorted(valid, key=lambda row: row[key], reverse=sort_by[0]["direction"] == "desc") + missing
+    return national + states
 
 
 @dash_app.callback(Output("trend-chart", "figure"), Output("trend-context", "children"),
+                   Output("trend-rows", "data"),
                    Input("trend-state", "value"), Input("trend-indicator", "value"),
-                   Input("trend-start", "value"), Input("trend-end", "value"))
-def update_trend(state, indicator, start, end):
+                   Input("trend-start", "value"), Input("trend-end", "value"),
+                   Input("trend-national", "value"))
+def update_trend(states, indicator, start, end, national):
+    fig = go.Figure()
     if start > end:
-        return go.Figure(), "First year must be no later than last year."
+        return fig, "First year must be no later than last year.", []
+    states = states or []
+    selected = states + (["US"] if national else [])
+    if not selected:
+        return fig, "Select at least one state or the national line.", []
     try:
-        result = api_get("/api/analysis/trend", state=state, indicator=indicator,
-                         start_year=start, end_year=end)
+        batch = api_get("/api/analysis/trend-multi", states=",".join(selected),
+                        indicator=indicator, start_year=start, end_year=end)
     except Exception as error:
-        return go.Figure(), f"API request failed: {error}"
-    points = result["data"]
-    fig = go.Figure(go.Scatter(x=[p["year"] for p in points],
-        y=[p["estimate_pct"] for p in points], mode="markers",
-        error_y=dict(type="data", symmetric=False,
-                     array=[p["ci_high"] - p["estimate_pct"] for p in points],
-                     arrayminus=[p["estimate_pct"] - p["ci_low"] for p in points]),
-        marker=dict(size=10, color="#087e83"), line=dict(color="#087e83", width=2)))
-    if points:
-        low = min(p["ci_low"] for p in points)
-        high = max(p["ci_high"] for p in points)
-        pad = max(3, (high - low) * 0.15)
-        y_range = [max(0, low - pad), min(100, high + pad)]
-    else:
-        y_range = [0, 100]
-        fig.add_annotation(text="No published estimate for this selection", x=0.5, y=0.5,
-                           xref="paper", yref="paper", showarrow=False)
-    chart_layout(fig, title="Published annual estimates with 95% confidence intervals",
-                 height=430, xaxis=dict(title="Survey year", dtick=1, range=[start - 0.3, end + 0.3]),
-                 yaxis=dict(title="Percentage", range=y_range, ticksuffix="%"))
-    analysis = result["analysis"]
-    missing = result["metadata"]["missing_years"]
-    labels = {"exploratory_trend": "Exploratory trend", "two_point_change": "Two-point change",
-              "insufficient_data": "Insufficient data for change or trend"}
-    summary = [f"{len(points)} observed year(s): {', '.join(str(p['year']) for p in points) or 'none'}.",
-               f"{len(missing)} missing or suppressed year(s). {labels[analysis['classification']]}."]
-    if analysis["first_to_last_change_pp"] is not None:
-        summary.append(f"First-to-last change: {analysis['first_to_last_change_pp']} percentage points.")
-    if analysis["slope_pp_per_year"] is not None:
-        summary.append(f"Exploratory slope: {analysis['slope_pp_per_year']} percentage points/year.")
-    if missing:
-        summary.append("No interpolation was used.")
-    context = " ".join(summary)
-    return fig, context
+        return fig, f"API request failed: {error}", []
+    crowded = len(states) > 8
+    colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#332288", "#882255"]
+    summary = []
+    for index, state in enumerate(selected):
+        result = batch["data"][state]
+        analysis = result["analysis"]
+        summary.append({"state": state, "years": result["metadata"]["observations_used"],
+                        "change": analysis["first_to_last_change_pp"], "slope": analysis["slope_pp_per_year"]})
+        points = result["data"]
+        is_us = state == "US"
+        name = result["metadata"]["location_name"]
+        details = [[p["ci_low"], p["ci_high"], p.get("states_reporting")] for p in points]
+        hover = name + "<br>Year: %{x}<br>Estimate: %{y:.1f}%<br>95% CI: %{customdata[0]:.1f}–%{customdata[1]:.1f}%"
+        if is_us:
+            hover += "<br>US estimate, based on %{customdata[2]} participating states"
+        fig.add_trace(go.Scatter(
+            x=[p["year"] for p in points], y=[p["estimate_pct"] for p in points],
+            customdata=details, name=state, mode="lines+markers", connectgaps=True,
+            error_y=dict(type="data", symmetric=False,
+                         array=[p["ci_high"] - p["estimate_pct"] for p in points],
+                         arrayminus=[p["estimate_pct"] - p["ci_low"] for p in points],
+                         visible=not crowded),
+            opacity=0.3 if crowded and not is_us else 1,
+            line=dict(color="#202833" if is_us else ("#777777" if crowded else colors[index]),
+                      width=4 if is_us else (1 if crowded else 2), dash="dash" if is_us else "solid"),
+            hovertemplate=hover + "<extra></extra>"))
+    chart_layout(fig, height=430, title="Published annual estimates", xaxis=dict(title="Survey year", dtick=1),
+                      showlegend=not crowded, yaxis=dict(title="Estimate (%)", ticksuffix="%"))
+    return fig, "", summary
 
 
 @dash_app.callback(Output("demo-chart", "figure"), Output("demo-context", "children"),
+                   Output("demo-comparisons", "children"),
                    Input("demo-state", "value"), Input("demo-year", "value"),
                    Input("demo-indicator", "value"), Input("demo-group", "value"))
 def update_demographic(state, year, indicator, group_by):
@@ -450,37 +496,59 @@ def update_demographic(state, year, indicator, group_by):
         result = api_get("/api/analysis/demographic-gap", state=state, year=year,
                          indicator=indicator, group_by=group_by)
     except Exception as error:
-        return go.Figure(), f"API request failed: {error}"
-    rows = result["data"]
-    fig = go.Figure(go.Scatter(x=[r["estimate_pct"] for r in rows],
-        y=[r["group"] for r in rows], mode="markers",
-        marker=dict(size=12, color="#087e83"),
-        error_x=dict(type="data", symmetric=False,
-                     array=[r["ci_high"] - r["estimate_pct"] for r in rows],
-                     arrayminus=[r["estimate_pct"] - r["ci_low"] for r in rows])))
-    if not rows:
-        fig.add_annotation(text="No published group estimates for this selection", x=0.5, y=0.5,
-                           xref="paper", yref="paper", showarrow=False)
-    if rows:
-        low = min(r["ci_low"] for r in rows)
-        high = max(r["ci_high"] for r in rows)
+        return go.Figure(), f"API request failed: {error}", None
+    meta = result["metadata"]
+    groups = meta["group_order"]
+    positions = {group: index for index, group in enumerate(groups)}
+    fig = go.Figure()
+    for row in result["data"]:
+        y = positions[row["group"]]
+        fig.add_trace(go.Scatter(x=[row["ci_low"], row["ci_high"]], y=[y, y],
+                                 mode="lines", line=dict(color="#087e83", width=2),
+                                 hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=[row["estimate_pct"]], y=[y], mode="markers",
+                                 marker=dict(size=12, color="#087e83"),
+                                 customdata=[[row["group"], row["ci_low"], row["ci_high"]]],
+                                 hovertemplate="%{customdata[0]}<br>Estimate: %{x:.1f}%"
+                                               "<br>95% CI: %{customdata[1]:.1f}–%{customdata[2]:.1f}%<extra></extra>"))
+    reasons = {"suppressed_unreliable": "Suppressed — sample too small or unreliable",
+               "no_data_available": "Not published by CDC", "not_published": "Not published by CDC",
+               "available_no_confidence_interval": "Confidence interval unavailable"}
+    for row in meta["groups_excluded"]:
+        reason = reasons.get(row["reason"], row["reason"].replace("_", " "))
+        fig.add_annotation(xref="paper", x=0.02, xanchor="left", y=positions[row["group"]],
+                           text=f"<i>{reason}</i>", showarrow=False,
+                           bgcolor="rgba(255,255,255,0.88)", font=dict(color="#606970"))
+    reference = result["reference"]
+    bounds = list(result["data"])
+    if reference:
+        bounds.append(reference)
+        fig.add_vrect(exclude_empty_subplots=False, x0=reference["ci_low"], x1=reference["ci_high"],
+                      fillcolor="#dce9ee", opacity=0.65, line_width=0, layer="below")
+        fig.add_vline(exclude_empty_subplots=False, x=reference["estimate_pct"], line_dash="dash", line_color="#37586a",
+                      annotation_text=f"State overall: {reference['estimate_pct']:.1f}%",
+                      annotation_position="top", annotation_yshift=8)
+    x_range = [0, 100]
+    if bounds:
+        low = min(row["ci_low"] for row in bounds)
+        high = max(row["ci_high"] for row in bounds)
         pad = max(3, (high - low) * 0.15)
         x_range = [max(0, low - pad), min(100, high + pad)]
-    else:
-        x_range = [0, 100]
-    chart_layout(fig, title="Available group estimates with 95% confidence intervals",
-                 height=400, xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
-                 yaxis=dict(autorange="reversed"),
-                 margin=dict(l=175, r=40, t=60, b=60))
-    meta = result["metadata"]
-    omitted = ", ".join(f"{r['group']} ({r['reason']})" for r in meta["groups_excluded"])
-    differences = "; ".join(
-        f"{r['group_1']} minus {r['group_2']}: {r['difference_pp_group_1_minus_2']:+g} percentage points"
-        for r in result["comparisons"])
-    context = (f"{meta['groups_available']} of {meta['groups_expected']} groups available. "
-               f"{differences + '.' if differences else 'Insufficient groups for comparison.'} "
-               f"Omitted: {omitted or 'none'}. Differences are descriptive, not significance tests.")
-    return fig, context
+    chart_layout(fig, title="Group estimates with 95% confidence intervals", showlegend=False,
+                 height=230 + 45 * len(groups), xaxis=dict(title="Percentage", range=x_range, ticksuffix="%"),
+                 yaxis=dict(tickmode="array", tickvals=list(range(len(groups))), ticktext=groups,
+                            range=[len(groups) - 0.5, -0.5]),
+                 margin=dict(l=175, r=40, t=90, b=60))
+    coverage = f"{meta['groups_available']} of {meta['groups_expected']} groups"
+    if not result["comparisons"]:
+        return fig, html.Strong(f"Only {coverage} have a published estimate — group comparison is not possible for this selection."), None
+    table = dash_table.DataTable(columns=[
+        {"name": "First group", "id": "group_1"}, {"name": "Second group", "id": "group_2"},
+        {"name": "First minus second (percentage points)", "id": "difference_pp_group_1_minus_2"}],
+        data=result["comparisons"], style_table={"overflowX": "auto"},
+        style_header={"backgroundColor": "#eaf4f4", "fontWeight": "bold"},
+        style_cell={"fontFamily": "Arial, sans-serif", "padding": "8px", "textAlign": "left"})
+    return fig, f"{coverage} have a published estimate.", table
 
 
 @dash_app.callback(Output("pipeline-context", "children"), Input("pipeline-context", "id"))

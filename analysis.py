@@ -13,6 +13,13 @@ from itertools import combinations
 
 WIDE_PATH = Path(__file__).resolve().parent / "data/processed/state_overall_wide.csv"
 LONG_PATH = Path(__file__).resolve().parent / "data/processed/cognitive_decline_clean_long.csv"
+STATES = [
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO",
+    "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA",
+    "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+]
+
 COMPONENTS = {
     "scd": "scd_prevalence_pct",
     "function": "functional_difficulty_pct",
@@ -159,25 +166,28 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         raise ValueError(f"indicator must be one of: {', '.join(sorted(INDICATORS))}")
     if not 2015 <= start_year <= end_year <= 2022:
         raise ValueError("year range must be within 2015–2022, with start_year <= end_year")
-    matching = []
+    level = "national" if state == "US" else "state_or_dc"
+    by_year = {}
     other_state_values = defaultdict(list)
+    reporting = defaultdict(set)
     state_exists = False
     for row in rows:
-        if row["location_level"] != "state_or_dc":
-            continue
-        if row["locationabbr"] == state:
+        if row["locationabbr"] == state and row["location_level"] == level:
             state_exists = True
         if (row["period_type"] != "annual" or row["indicator"] != indicator
                 or row["is_overall_stratum"] != "True"
                 or not start_year <= int(row["yearstart"]) <= end_year):
             continue
-        if row["locationabbr"] == state:
-            matching.append(row)
-        elif row["analysis_ready"] == "True":
-            other_state_values[int(row["yearstart"])].append(float(row["data_value"]))
+        year = int(row["yearstart"])
+        if row["location_level"] == "state_or_dc" and row["analysis_ready"] == "True":
+            if state == "US":
+                reporting[year].add(row["locationabbr"])
+            elif row["locationabbr"] != state:
+                other_state_values[year].append(float(row["data_value"]))
+        if row["locationabbr"] == state and row["location_level"] == level:
+            by_year[year] = row
     if not state_exists:
-        raise ValueError(f"unknown state/DC abbreviation: {state}")
-    by_year = {int(row["yearstart"]): row for row in matching}
+        raise ValueError(f"unknown state/DC or US abbreviation: {state}")
     observations = []
     missing_years = []
     for year in range(start_year, end_year + 1):
@@ -194,6 +204,8 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
                                  "other_states_median_pct": round(median(peer_values), 3)
                                  if peer_values else None,
                                  "other_states_count": len(peer_values)})
+            if state == "US":
+                observations[-1]["states_reporting"] = len(reporting[year])
     if len(observations) >= 3:
         years = [point["year"] for point in observations]
         values = [point["estimate_pct"] for point in observations]
@@ -218,12 +230,30 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         "analysis": {"classification": classification,
                      "first_to_last_change_pp": round(change, 3) if change is not None else None,
                      "slope_pp_per_year": round(slope, 3) if slope is not None else None},
-        "metadata": {"observations_used": len(observations),
+        "metadata": {"location_name": next((row.get("locationdesc", state) for row in rows
+                                              if row["locationabbr"] == state and row["location_level"] == level), state),
+                     "observations_used": len(observations),
                      "missing_years": missing_years,
                      "comparison_method": "Median of other states/DC with analysis-ready overall estimates in the same annual survey year and indicator; no population weighting.",
                      "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
                      "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
     }
+
+
+def trend_many(rows, states, indicator, start_year=2015, end_year=2022):
+    """Return individual trend results from a shared cleaned snapshot."""
+    if isinstance(states, str):
+        states = states.split(",")
+    codes = list(dict.fromkeys(code.strip().upper() for code in states))
+    if codes == ["ALL"]:
+        codes = [*STATES, "US"]
+    invalid = [code or "(empty)" for code in codes if code not in STATES and code != "US"]
+    if not codes or invalid:
+        raise ValueError("Invalid state codes: " + ", ".join(invalid or ["(empty)"]))
+    results = {code: trend_analysis(rows, code, indicator, start_year, end_year) for code in codes}
+    return {"parameters": {"states": codes, "indicator": indicator,
+                           "start_year": start_year, "end_year": end_year},
+            "data": results, "metadata": {"locations_requested": len(codes)}}
 
 
 def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
@@ -245,6 +275,17 @@ def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
                 and row["location_level"] == "state_or_dc"
                 and row["period_type"] == "annual" and int(row["yearstart"]) == year
                 and row["indicator"] == indicator]
+    overall = next((row for row in selected if row["stratificationid1"] == "AGE_OVERALL"
+                    and row["stratificationid2"] == "OVERALL"), None)
+    reference = None
+    reference_reason = "not_published"
+    if overall is not None:
+        reference_reason = overall["estimate_status"]
+        if overall["analysis_ready"] == "True":
+            reference = {"label": "State overall", "estimate_pct": float(overall["data_value"]),
+                         "ci_low": float(overall["low_confidence_limit"]),
+                         "ci_high": float(overall["high_confidence_limit"])}
+            reference_reason = None
     if group_by == "age":
         selected = [row for row in selected if row["stratificationid2"] == "OVERALL"]
         by_group = {row["stratificationid1"]: row for row in selected}
@@ -279,8 +320,9 @@ def demographic_gap(rows: list[dict[str, str]], state: str, year: int,
     return {
         "parameters": {"state": state, "year": year, "indicator": indicator,
                        "group_by": group_by},
-        "data": available, "comparisons": comparisons,
-        "metadata": {"groups_expected": len(GROUPS[group_by]),
+        "data": available, "comparisons": comparisons, "reference": reference,
+        "metadata": {"group_order": list(GROUPS[group_by].values()),
+                     "reference_reason": reference_reason, "groups_expected": len(GROUPS[group_by]),
                      "groups_available": len(available), "groups_excluded": excluded,
                      "comparison_status": "available" if comparisons else "insufficient_groups",
                      "denominator_note": "Q30 is among the selected age population; Q31/Q41/Q42 are among respondents reporting SCD.",
