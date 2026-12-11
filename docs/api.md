@@ -84,10 +84,10 @@ missing years are not interpolated.
 For `state=US`, the response also gives `states_reporting` per observed year;
 the other-state median is not computed for the national series.
 
-The Priority Index's searchable state dropdown uses the selected state code to
-request this endpoint for the linked annual chart. Searching is a dashboard
-interaction, not a separate API route. Map and ranking selection use the same
-state code and endpoint.
+The Priority Index state profile uses the priority-index response to plot each component’s percentile-point difference from the within-period
+median percentile (50).
+Hover details include each published percentage, confidence interval,
+denominator, and selected weight. The Annual change tab uses `trend-multi`.
 
 ### `GET /api/analysis/trend-multi`
 

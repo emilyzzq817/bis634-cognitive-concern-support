@@ -3,6 +3,7 @@ from statistics import median
 import unittest
 
 from analysis import _percentile_scores, load_profiles, priority_index
+from dashboard import component_profile_figure
 
 
 class PriorityIndexTests(unittest.TestCase):
@@ -42,6 +43,17 @@ class PriorityIndexTests(unittest.TestCase):
         self.assertEqual(result["metadata"]["component_medians"]["scd"],
                          median(row["component_percentages"]["scd"]
                                 for row in result["data"]))
+
+    def test_component_chart_centers_percentiles_and_marks_excluded_weight(self):
+        weights = {"scd": 1, "function": 1, "assistance": 0, "discussion": 1}
+        result = priority_index(load_profiles(), "2019-2022", weights)
+        texas = next(row for row in result["data"] if row["state"] == "TX")
+        figure = component_profile_figure(
+            texas, result["metadata"]["component_medians"], weights)
+        self.assertEqual(list(figure.data[0].x),
+                         [texas["component_percentiles"][key] - 50 for key in weights])
+        self.assertEqual(figure.data[0].marker.color[2], "#8c969c")
+        self.assertEqual(figure.data[0].customdata[0][3], "12.1–14.4%")
 
     def test_invalid_weights(self):
         profiles = load_profiles()

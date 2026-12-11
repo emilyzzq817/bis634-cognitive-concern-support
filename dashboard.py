@@ -78,6 +78,45 @@ def note(text):
     return html.P(text, style={"color": "#4a5a64", "fontSize": "0.93rem"})
 
 
+def component_profile_figure(row: dict, medians: dict, weights: dict) -> go.Figure:
+    """Show each index component's percentile distance from the period median."""
+    labels = [label for _name, label, _qid, _description, _denominator in WEIGHT_COMPONENTS]
+    names = [name for name, _label, _qid, _description, _denominator in WEIGHT_COMPONENTS]
+    details = []
+    for name, _label, qid, _description, denominator in WEIGHT_COMPONENTS:
+        interval = row["component_confidence_intervals"][name]
+        ci_text = (f"{interval['low']:.1f}–{interval['high']:.1f}%"
+                   if interval else "Unavailable")
+        details.append([qid, row["component_percentiles"][name],
+                        row["component_percentages"][name], ci_text,
+                        medians[name], denominator.removeprefix("Denominator: "),
+                        weights[name]])
+    fig = go.Figure()
+    deltas = [row["component_percentiles"][name] - 50 for name in names]
+    fig.add_trace(go.Bar(
+        x=deltas, y=labels, orientation="h", showlegend=False,
+        marker=dict(color=["#8c969c" if weights[name] == 0 else
+                           ("#286b8d" if delta >= 0 else "#b26d22")
+                           for name, delta in zip(names, deltas)]),
+        text=[f"{delta:+.1f}" for delta in deltas],
+        textposition="outside", cliponaxis=False,
+        customdata=details,
+        hovertemplate=("%{y} (%{customdata[0]})<br>State percentile: %{customdata[1]:.1f}/100"
+                       "<br>Difference from median: %{x:+.1f} percentile points"
+                       "<br>Published estimate: %{customdata[2]:.1f}%"
+                       "<br>95% CI: %{customdata[3]}"
+                       "<br>Scored-state median estimate: %{customdata[4]:.1f}%"
+                       "<br>Denominator: %{customdata[5]}"
+                       "<br>Selected weight: %{customdata[6]}<extra></extra>")))
+    chart_layout(fig, height=255,
+                 margin=dict(l=175, r=45, t=20, b=50),
+                 xaxis=dict(title="Percentile points relative to period median",
+                            range=[-58, 58], dtick=25, zeroline=True,
+                            zerolinecolor="#526a78", zerolinewidth=2),
+                 yaxis=dict(categoryorder="array", categoryarray=list(reversed(labels))))
+    return fig
+
+
 dash_app.layout = html.Div([
     html.Header([
         html.Div("BIS 634  /  PUBLIC HEALTH INFORMATICS", className="eyebrow"),
@@ -125,6 +164,9 @@ dash_app.layout = html.Div([
             ], className="weight-grid"),
             html.Div(id="index-context", className="result-context"),
             html.Div(id="index-sensitivity", className="result-context sensitivity-context"),
+            html.P("Higher index score → higher priority for further review in this period. "
+                   "This is an exploratory ranking, not a clinical risk measure.",
+                   className="priority-meaning"),
             note("Search for a state, click it on the map, or select its name in the ranking to inspect its profile."),
             html.Div([
                 dcc.Graph(id="index-map", className="chart-panel"),
@@ -132,15 +174,6 @@ dash_app.layout = html.Div([
             ], className="index-charts"),
             html.Div(id="state-detail", className="state-detail", children=
                      "Search or select a state to view its profile."),
-            html.Div([
-                html.H3(id="state-annual-title"),
-                note("Annual observations are separate from the selected index period. Points appear only in survey years with a published state estimate."),
-                html.Div(selector("Indicator", dcc.Dropdown(
-                    id="state-annual-indicator", options=INDICATOR_OPTIONS,
-                    value="scd_prevalence", clearable=False)), className="state-annual-control"),
-                dcc.Graph(id="state-annual-chart", className="chart-panel"),
-                html.Div(id="state-annual-context", className="result-context"),
-            ], id="state-annual-panel", className="state-annual-panel", style={"display": "none"}),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -316,9 +349,6 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
     medians = result["metadata"]["component_medians"]
     selected_weights = dict(zip((item[0] for item in WEIGHT_COMPONENTS),
                                 (scd, function, assistance, discussion)))
-    leading_component = max((item for item in WEIGHT_COMPONENTS
-                             if selected_weights[item[0]] > 0),
-                            key=lambda item: row["component_percentiles"][item[0]])
     metrics = [
         html.Div([
             html.Div([html.Strong(label), html.Span(qid, className="weight-code")]),
@@ -328,9 +358,6 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
                 f"{row['component_confidence_intervals'][name]['high']:.1f}%"
                 if row["component_confidence_intervals"][name] else "95% CI: unavailable"
             ),
-            html.Small(f"Scored-state median: {medians[name]:.1f}% "
-                       f"({row['component_percentages'][name] - medians[name]:+.1f} percentage points)"),
-            html.Small(f"Percentile rank: {row['component_percentiles'][name]:.1f} / 100 among scored states"),
             html.Small(denominator),
         ], className="metric-card")
         for name, label, qid, _description, denominator in WEIGHT_COMPONENTS
@@ -349,75 +376,29 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
                  className="priority-review-badge") if row["rank"] <= 10 else None,
         html.Div(metrics, className="metric-grid"),
         html.Div([
-            html.H4("Suggested follow-up"),
-            html.P(f"{leading_component[1]} has the highest relative percentile among the selected components. Review its population comparisons and observed annual estimates, then investigate local context before drawing conclusions."),
-        ], className="state-follow-up"),
-        html.P("Percentiles compare each component with other scored states in this period. "
-               "The four raw percentages have different denominators and are not added directly. "
-               f"The index rank is calculated for {len(result['data'])} states/DC with complete profiles, "
-               "not a CDC clinical risk or healthcare-quality ranking. Top 10 is a display rule, "
-               "not a CDC risk threshold. Differences from the median "
-               "are descriptive and do not establish statistical significance.",
+            html.H4("Which components are above or below the period median?"),
+            html.Div([
+                html.Span("Above median", className="component-key-above"),
+                html.Span("Below median", className="component-key-below"),
+                html.Span("Weight 0 (excluded from score)", className="component-key-excluded"),
+            ], className="component-key"),
+            dcc.Graph(figure=component_profile_figure(row, medians, selected_weights),
+                      config={"displayModeBar": False}),
+            html.P("Bars show how many percentile points this state is above (+) or below (−) "
+                   "the median of scored states in this period. Colors do not show change over time. "
+                   "Gray bars have weight 0 and do not affect the index. Hover for the raw "
+                   "estimate, 95% interval, denominator, and selected weight. "
+                   "The four raw percentages use different denominators.",
+                   className="state-detail-footnote"),
+        ], className="state-components"),
+        html.P(f"Index rank compares {len(result['data'])} states/DC with complete data in this period. "
+               "The four raw percentages have different denominators; this exploratory index "
+               "is not a CDC clinical risk or healthcare-quality score. Top 10 is a display rule, "
+               "not a risk threshold. Differences from the median are descriptive.",
                className="state-detail-footnote"),
     ])
 
 
-@dash_app.callback(Output("state-annual-panel", "style"),
-                   Output("state-annual-title", "children"),
-                   Output("state-annual-chart", "figure"),
-                   Output("state-annual-context", "children"),
-                   Input("index-state-search", "value"),
-                   Input("state-annual-indicator", "value"))
-def update_state_annual_context(state, indicator):
-    if not state or state not in STATES:
-        return {"display": "none"}, "", go.Figure(), ""
-    try:
-        result = api_get("/api/analysis/trend", state=state, indicator=indicator,
-                         start_year=2015, end_year=2022)
-    except Exception as error:
-        return {}, f"{state} annual context", go.Figure(), f"API request failed: {error}"
-    points = result["data"]
-    peers = [point for point in points if point["other_states_median_pct"] is not None]
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=[point["year"] for point in points],
-        y=[point["estimate_pct"] for point in points],
-        mode="markers", name=f"{state} estimate",
-        marker=dict(size=11, color="#286b8d", symbol="circle"),
-        error_y=dict(type="data", symmetric=False,
-                     array=[point["ci_high"] - point["estimate_pct"] for point in points],
-                     arrayminus=[point["estimate_pct"] - point["ci_low"] for point in points]),
-        customdata=[[point["ci_low"], point["ci_high"]] for point in points],
-        hovertemplate="Year %{x}<br>State estimate %{y:.1f}%<br>95% CI %{customdata[0]:.1f}–%{customdata[1]:.1f}%<extra></extra>"))
-    fig.add_trace(go.Scatter(
-        x=[point["year"] for point in peers],
-        y=[point["other_states_median_pct"] for point in peers],
-        mode="markers", name="Other states/DC median",
-        marker=dict(size=12, color="#9a6200", symbol="diamond"),
-        customdata=[[point["other_states_count"]] for point in peers],
-        hovertemplate="Year %{x}<br>Other-state median %{y:.1f}%<br>%{customdata[0]} comparison states/DC<extra></extra>"))
-    if points:
-        values = ([point["ci_low"] for point in points]
-                  + [point["ci_high"] for point in points]
-                  + [point["other_states_median_pct"] for point in peers])
-        padding = max(3, (max(values) - min(values)) * 0.15)
-        y_range = [max(0, min(values) - padding), min(100, max(values) + padding)]
-    else:
-        y_range = [0, 100]
-        fig.add_annotation(text="No published annual estimate for this state and indicator",
-                           x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
-    chart_layout(fig, height=390,
-                 xaxis=dict(title="Survey year", dtick=1, range=[2014.7, 2022.3]),
-                 yaxis=dict(title="Percentage", range=y_range, ticksuffix="%"),
-                 legend=dict(orientation="h", y=1.1),
-                 margin=dict(l=60, r=25, t=60, b=55))
-    years = ", ".join(str(point["year"]) for point in points) or "none"
-    context = (f"Observed years: {years}. {len(result['metadata']['missing_years'])} year(s) "
-               "without a usable state estimate. Each diamond is the median of other states/DC "
-               "with a usable estimate for that same year and indicator; its comparison count is "
-               "shown on hover. The median is not population-weighted. No missing years are "
-               "interpolated and the points are not connected. Differences are descriptive.")
-    return {}, f"{state}: annual observations and same-year context", fig, context
 @dash_app.callback(Output("trend-state", "value"), Input("trend-select", "n_clicks"),
                    Input("trend-clear", "n_clicks"), prevent_initial_call=True)
 def select_trend_states(_select, _clear):

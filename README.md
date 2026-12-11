@@ -106,9 +106,9 @@ and exposes the dashboard at `/dashboard/` (with `/` redirecting there).
   `two_point_change`; fewer are `insufficient_data`. Invalid inputs return 400.
   Each observed point also includes the unweighted median of **other** states/DC
   with usable estimates for the same annual year and indicator, and the number
-  of comparison states. Selecting a state on the Priority Index map or ranking,
-  or finding it by state name or abbreviation in the searchable dropdown,
-  opens its profile and a linked point chart with those same-year comparators.
+  of comparison states. The Priority Index map, ranking, and searchable state
+  dropdown open a profile with a four-component diverging bar chart. The
+  separate Annual change tab retains the multi-state time series.
 - `GET /api/analysis/demographic-gap`: required `state`, `year`, `indicator`,
   and `group_by` (`age`, `sex`, or `race_ethnicity`). Compares available groups
   within the same annual state/year/indicator. The response includes each

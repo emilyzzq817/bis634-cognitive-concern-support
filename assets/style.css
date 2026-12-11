@@ -46,6 +46,7 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
 .ranking-caption { margin: 12px 0 0; color: #526a78; font-size: 0.75rem; line-height: 1.4; }
 .ranking-key { margin-top: 4px; }
 .state-detail { margin-top: 16px; background: #f7fafb; border: 1px solid #dce8eb; border-radius: 12px; padding: 18px 20px; color: #345262; }
+.priority-meaning { margin: 14px 0 8px; padding: 10px 14px; border-left: 4px solid #087e83; background: #eaf4f4; color: #183449; font-weight: 600; line-height: 1.4; }
 .state-detail-header { display: flex; justify-content: space-between; align-items: start; gap: 18px; margin-bottom: 16px; }
 .state-detail-header h3 { margin: 0 0 4px; color: #183449; font-size: 1.2rem; }
 .state-detail-header p { margin: 0; font-size: 0.86rem; }
@@ -59,13 +60,15 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
 .metric-card strong { font-size: 0.9rem; }
 .metric-value { font-size: 1.8rem; font-weight: 700; color: #103f55; margin: 12px 0 7px; }
 .metric-card small { display: block; color: #526a78; line-height: 1.4; margin-top: 5px; }
-.state-follow-up { margin-top: 16px; padding: 12px 15px; background: #eaf4f4; border-radius: 9px; }
-.state-follow-up h4 { margin: 0 0 5px; font-size: 0.9rem; }
-.state-follow-up p { margin: 0; font-size: 0.84rem; line-height: 1.5; }
 .state-detail-footnote { font-size: 0.84rem; line-height: 1.5; margin: 15px 0 0; }
-.state-annual-panel { margin-top: 16px; padding: 18px 20px; background: #fff; border: 1px solid #dce8eb; border-radius: 12px; }
-.state-annual-panel h3 { margin: 0 0 8px; font-size: 1.15rem; }
-.state-annual-control { max-width: 350px; margin: 10px 0 16px; }
+.state-components { margin-top: 16px; padding: 14px 18px; background: #fff; border: 1px solid #dce8eb; border-radius: 12px; }
+.state-components h4 { margin: 0 0 2px; font-size: 0.96rem; color: #183449; }
+.state-components .state-detail-footnote { margin-top: 0; }
+.component-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 6px 0 0; font-size: 0.78rem; color: #345262; }
+.component-key span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.component-key-above::before { background: #286b8d; }
+.component-key-below::before { background: #b26d22; }
+.component-key-excluded::before { background: #8c969c; }
 .chart-panel { min-width: 0; border: 1px solid #e8eef0; border-radius: 12px; overflow: hidden; }
 .tab-container { display: flex; gap: 6px; background: transparent; }
 .tab-container .tab { flex: 1; border: 1px solid #dce8eb !important; border-radius: 10px 10px 0 0; background: #e9f0f2 !important; color: #345262 !important; font-weight: 600; padding: 16px 8px; text-align: center; }
