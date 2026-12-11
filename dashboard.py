@@ -202,11 +202,13 @@ dash_app.layout = html.Div([
                     dash_table.DataTable(id="trend-summary", columns=[
                         {"name": label, "id": key} for key, label in [
                             ("state", "Location"), ("years", "Observed years"),
+                            ("missing", "Missing years"), ("classification", "Result type"),
                             ("change", "First-to-last change (pp)"), ("slope", "Slope (pp/year)")]],
                         sort_action="custom", sort_by=[], page_action="none",
                         style_table={"overflowX": "auto"},
                         style_header={"backgroundColor": "#eaf4f4", "fontWeight": "bold"},
                         style_cell={"fontFamily": "Arial, sans-serif", "color": "#183449", "padding": "8px"}),
+                    html.Small("* suppressed by CDC (sample too small or unreliable); other missing years were not published."),
                 ], style={"flex": "1 1 420px", "minWidth": 0}),
             ], style={"display": "flex", "gap": "1rem", "flexWrap": "wrap"}),
         ], style=CARD)]),
@@ -439,11 +441,18 @@ def update_trend(states, indicator, start, end, national):
         return fig, f"API request failed: {error}", []
     crowded = len(states) > 8
     colors = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#332288", "#882255"]
+    classifications = {"exploratory_trend": "Trend (3+ years)",
+                       "two_point_change": "Two-point change",
+                       "insufficient_data": "Insufficient data"}
     summary = []
     for index, state in enumerate(selected):
         result = batch["data"][state]
         analysis = result["analysis"]
+        missing = [str(item["year"]) + ("*" if item["reason"] == "suppressed_unreliable" else "")
+                   for item in result["metadata"]["missing_years"]]
         summary.append({"state": state, "years": result["metadata"]["observations_used"],
+                        "missing": ", ".join(missing) or "—",
+                        "classification": classifications[analysis["classification"]],
                         "change": analysis["first_to_last_change_pp"], "slope": analysis["slope_pp_per_year"]})
         points = result["data"]
         is_us = state == "US"
