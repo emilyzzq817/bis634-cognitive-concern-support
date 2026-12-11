@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import math
+from collections import defaultdict
 from statistics import median
 from functools import lru_cache
 from pathlib import Path
@@ -158,13 +159,23 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         raise ValueError(f"indicator must be one of: {', '.join(sorted(INDICATORS))}")
     if not 2015 <= start_year <= end_year <= 2022:
         raise ValueError("year range must be within 2015–2022, with start_year <= end_year")
-    matching = [row for row in rows if row["locationabbr"] == state
-                and row["location_level"] == "state_or_dc"
-                and row["period_type"] == "annual" and row["indicator"] == indicator
-                and row["is_overall_stratum"] == "True"
-                and start_year <= int(row["yearstart"]) <= end_year]
-    if not any(row["locationabbr"] == state and row["location_level"] == "state_or_dc"
-               for row in rows):
+    matching = []
+    other_state_values = defaultdict(list)
+    state_exists = False
+    for row in rows:
+        if row["location_level"] != "state_or_dc":
+            continue
+        if row["locationabbr"] == state:
+            state_exists = True
+        if (row["period_type"] != "annual" or row["indicator"] != indicator
+                or row["is_overall_stratum"] != "True"
+                or not start_year <= int(row["yearstart"]) <= end_year):
+            continue
+        if row["locationabbr"] == state:
+            matching.append(row)
+        elif row["analysis_ready"] == "True":
+            other_state_values[int(row["yearstart"])].append(float(row["data_value"]))
+    if not state_exists:
         raise ValueError(f"unknown state/DC abbreviation: {state}")
     by_year = {int(row["yearstart"]): row for row in matching}
     observations = []
@@ -176,9 +187,13 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
         elif row["analysis_ready"] != "True":
             missing_years.append({"year": year, "reason": row["estimate_status"]})
         else:
+            peer_values = other_state_values[year]
             observations.append({"year": year, "estimate_pct": float(row["data_value"]),
                                  "ci_low": float(row["low_confidence_limit"]),
-                                 "ci_high": float(row["high_confidence_limit"])})
+                                 "ci_high": float(row["high_confidence_limit"]),
+                                 "other_states_median_pct": round(median(peer_values), 3)
+                                 if peer_values else None,
+                                 "other_states_count": len(peer_values)})
     if len(observations) >= 3:
         years = [point["year"] for point in observations]
         values = [point["estimate_pct"] for point in observations]
@@ -205,6 +220,7 @@ def trend_analysis(rows: list[dict[str, str]], state: str, indicator: str,
                      "slope_pp_per_year": round(slope, 3) if slope is not None else None},
         "metadata": {"observations_used": len(observations),
                      "missing_years": missing_years,
+                     "comparison_method": "Median of other states/DC with analysis-ready overall estimates in the same annual survey year and indicator; no population weighting.",
                      "method": "Unweighted OLS on observed annual point estimates only when n >= 3; no interpolation.",
                      "limitations": "Exploratory descriptive association over time; no causal or future prediction claim."},
     }

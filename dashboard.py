@@ -129,6 +129,15 @@ dash_app.layout = html.Div([
             dcc.Store(id="selected-state"),
             html.Div(id="state-detail", className="state-detail", children=
                      "Select a state on the map or in the ranking to view its profile."),
+            html.Div([
+                html.H3(id="state-annual-title"),
+                note("Annual observations are separate from the selected index period. Points appear only in survey years with a published state estimate."),
+                html.Div(selector("Indicator", dcc.Dropdown(
+                    id="state-annual-indicator", options=INDICATOR_OPTIONS,
+                    value="scd_prevalence", clearable=False)), className="state-annual-control"),
+                dcc.Graph(id="state-annual-chart", className="chart-panel"),
+                html.Div(id="state-annual-context", className="result-context"),
+            ], id="state-annual-panel", className="state-annual-panel", style={"display": "none"}),
         ], style=CARD)]),
         dcc.Tab(label="Annual change", children=[html.Div([
             html.H2("How have published estimates changed?"),
@@ -327,6 +336,64 @@ def update_state_detail(state, period, scd, function, assistance, discussion):
                "are descriptive and do not establish statistical significance.",
                className="state-detail-footnote"),
     ])
+
+
+@dash_app.callback(Output("state-annual-panel", "style"),
+                   Output("state-annual-title", "children"),
+                   Output("state-annual-chart", "figure"),
+                   Output("state-annual-context", "children"),
+                   Input("selected-state", "data"),
+                   Input("state-annual-indicator", "value"))
+def update_state_annual_context(state, indicator):
+    if not state or state not in STATES:
+        return {"display": "none"}, "", go.Figure(), ""
+    try:
+        result = api_get("/api/analysis/trend", state=state, indicator=indicator,
+                         start_year=2015, end_year=2022)
+    except Exception as error:
+        return {}, f"{state} annual context", go.Figure(), f"API request failed: {error}"
+    points = result["data"]
+    peers = [point for point in points if point["other_states_median_pct"] is not None]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=[point["year"] for point in points],
+        y=[point["estimate_pct"] for point in points],
+        mode="markers", name=f"{state} estimate",
+        marker=dict(size=11, color="#286b8d", symbol="circle"),
+        error_y=dict(type="data", symmetric=False,
+                     array=[point["ci_high"] - point["estimate_pct"] for point in points],
+                     arrayminus=[point["estimate_pct"] - point["ci_low"] for point in points]),
+        customdata=[[point["ci_low"], point["ci_high"]] for point in points],
+        hovertemplate="Year %{x}<br>State estimate %{y:.1f}%<br>95% CI %{customdata[0]:.1f}–%{customdata[1]:.1f}%<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=[point["year"] for point in peers],
+        y=[point["other_states_median_pct"] for point in peers],
+        mode="markers", name="Other states/DC median",
+        marker=dict(size=12, color="#9a6200", symbol="diamond"),
+        customdata=[[point["other_states_count"]] for point in peers],
+        hovertemplate="Year %{x}<br>Other-state median %{y:.1f}%<br>%{customdata[0]} comparison states/DC<extra></extra>"))
+    if points:
+        values = ([point["ci_low"] for point in points]
+                  + [point["ci_high"] for point in points]
+                  + [point["other_states_median_pct"] for point in peers])
+        padding = max(3, (max(values) - min(values)) * 0.15)
+        y_range = [max(0, min(values) - padding), min(100, max(values) + padding)]
+    else:
+        y_range = [0, 100]
+        fig.add_annotation(text="No published annual estimate for this state and indicator",
+                           x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
+    chart_layout(fig, height=390,
+                 xaxis=dict(title="Survey year", dtick=1, range=[2014.7, 2022.3]),
+                 yaxis=dict(title="Percentage", range=y_range, ticksuffix="%"),
+                 legend=dict(orientation="h", y=1.1),
+                 margin=dict(l=60, r=25, t=60, b=55))
+    years = ", ".join(str(point["year"]) for point in points) or "none"
+    context = (f"Observed years: {years}. {len(result['metadata']['missing_years'])} year(s) "
+               "without a usable state estimate. Each diamond is the median of other states/DC "
+               "with a usable estimate for that same year and indicator; its comparison count is "
+               "shown on hover. The median is not population-weighted. No missing years are "
+               "interpolated and the points are not connected. Differences are descriptive.")
+    return {}, f"{state}: annual observations and same-year context", fig, context
 
 
 @dash_app.callback(Output("trend-chart", "figure"), Output("trend-context", "children"),

@@ -28,6 +28,16 @@ class TrendTests(unittest.TestCase):
         self.assertEqual(result["analysis"]["classification"], "two_point_change")
         self.assertIsNone(result["analysis"]["slope_pp_per_year"])
 
+    def test_same_year_peer_median_excludes_selected_state_and_pooled_data(self):
+        ct = self.row(2022, 30)
+        la = {**self.row(2022, 10), "locationabbr": "LA"}
+        ny = {**self.row(2022, 20), "locationabbr": "NY"}
+        pooled = {**self.row(2022, 90), "locationabbr": "CA", "period_type": "pooled"}
+        suppressed = {**self.row(2022, None), "locationabbr": "MA"}
+        result = trend_analysis([ct, la, ny, pooled, suppressed], "CT", "scd_prevalence")
+        self.assertEqual(result["data"][0]["other_states_median_pct"], 15)
+        self.assertEqual(result["data"][0]["other_states_count"], 2)
+
     def test_suppressed_and_pooled_are_not_used(self):
         pooled = self.row(2019, 100)
         pooled["period_type"] = "pooled"

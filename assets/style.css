@@ -63,6 +63,9 @@ body { margin: 0; background: #f3f7f8; color: #183449; font-family: Arial, sans-
 .state-follow-up h4 { margin: 0 0 5px; font-size: 0.9rem; }
 .state-follow-up p { margin: 0; font-size: 0.84rem; line-height: 1.5; }
 .state-detail-footnote { font-size: 0.84rem; line-height: 1.5; margin: 15px 0 0; }
+.state-annual-panel { margin-top: 16px; padding: 18px 20px; background: #fff; border: 1px solid #dce8eb; border-radius: 12px; }
+.state-annual-panel h3 { margin: 0 0 8px; font-size: 1.15rem; }
+.state-annual-control { max-width: 350px; margin: 10px 0 16px; }
 .chart-panel { min-width: 0; border: 1px solid #e8eef0; border-radius: 12px; overflow: hidden; }
 .tab-container { display: flex; gap: 6px; background: transparent; }
 .tab-container .tab { flex: 1; border: 1px solid #dce8eb !important; border-radius: 10px 10px 0 0; background: #e9f0f2 !important; color: #345262 !important; font-weight: 600; padding: 16px 8px; text-align: center; }

@@ -7,6 +7,12 @@ Support Gaps in the United States**.
 The current core uses the CDC *Alzheimer's Disease and Healthy Aging Data*
 dataset (`hfr9-rurv`) and limits the extract to the `Cognitive Decline` class.
 
+The [design document](docs/design_document.md) explains the data, cleaning,
+analyses, display choices, limitations, and team contribution record. Its
+screenshots are earlier local captures and need refreshing before final
+submission; the [screenshot checklist](docs/screenshot_checklist.md) names the
+interactions and captions needed for the final set.
+
 ## Important interpretation boundary
 
 The source contains four cognitive-decline indicators:
@@ -98,6 +104,10 @@ and exposes the dashboard at `/dashboard/` (with `/` redirecting there).
   suppressed years, first-to-last percentage-point change, and an exploratory
   OLS slope only with at least three observations. Two observations are labeled
   `two_point_change`; fewer are `insufficient_data`. Invalid inputs return 400.
+  Each observed point also includes the unweighted median of **other** states/DC
+  with usable estimates for the same annual year and indicator, and the number
+  of comparison states. Selecting a state on the Priority Index map or ranking
+  opens a linked point chart with those same-year comparators.
 - `GET /api/analysis/demographic-gap`: required `state`, `year`, `indicator`,
   and `group_by` (`age`, `sex`, or `race_ethnicity`). Compares available groups
   within the same annual state/year/indicator. The response includes each

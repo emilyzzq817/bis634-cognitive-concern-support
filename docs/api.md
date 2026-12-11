@@ -70,7 +70,12 @@ within that range in ascending order.
 Example: `/api/analysis/trend?state=CT&indicator=scd_prevalence&start_year=2015&end_year=2022`
 
 Response: `data` lists each observed annual point with estimate and confidence
-limits. `analysis` gives `classification`, first-to-last percentage-point
+limits. Each point also has `other_states_median_pct` and
+`other_states_count`: the unweighted median and count of other states/DC with
+analysis-ready overall estimates for the same annual year and indicator. The
+selected state, pooled rows, suppressed rows, and missing years are excluded
+from this comparator. The median is `null` when no comparison state is
+available. `analysis` gives `classification`, first-to-last percentage-point
 change (or `null`), and slope in percentage points per year (or `null`).
 `metadata` lists observations used and each missing year with its reason.
 Three or more observations yield an exploratory OLS slope; two yield only
